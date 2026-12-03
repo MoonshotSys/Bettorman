@@ -23,9 +23,6 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -43,24 +40,28 @@ jobs:
             echo "$(curl -s -o /dev/null -w '%{http_code}' -L -A 'Mozilla/5.0' "$u")  $u"
           done
 
+      - name: Today's date
+        id: day
+        run: echo "d=$(date +%F)" >> "$GITHUB_OUTPUT"
+
       - name: Restore saved downloads
         uses: actions/cache@v4
         with:
           path: data
-          key: data-${{ github.run_id }}
+          key: data-${{ steps.day.outputs.d }}
           restore-keys: data-
 
       - name: Build
         run: python build.py --strict --site site
 
-      - uses: actions/configure-pages@v5
+      - name: What was built
+        run: |
+          ls -la site site/history | head -30
+          du -sh site
 
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
-
-      - id: deploy
-        uses: actions/deploy-pages@v4
 
       - name: Save today's history page (once, at the end of the day)
         run: |
@@ -72,3 +73,13 @@ jobs:
             git add history
             git diff --cached --quiet || (git commit -m "history $(date +%F)" && git push)
           fi
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
