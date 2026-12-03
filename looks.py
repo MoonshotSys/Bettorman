@@ -1,0 +1,348 @@
+"""Best Looks: ranked top-5 lists per sport, built once here; the page only displays them.
+
+A "look" is a ranking, not a probability. Each candidate is scored by a few factors; every
+factor is turned into a percentile among that day's candidates (so no factor dominates by
+scale) and combined with fixed weights. Each row carries 'why' lines with the raw numbers.
+"Over average" always means over the player's own season average, not a sportsbook line.
+"""
+
+TOP = 5
+
+
+def f1(x):
+    return f"{x:.1f}"
+
+
+def sgn(x):
+    return f"{x:+.1f}"
+
+
+def pcts(vals):
+    """Percentile 0..1 for each value (ties share the average rank); None stays None."""
+    idx = [i for i, v in enumerate(vals) if v is not None]
+    n = len(idx)
+    out = [None] * len(vals)
+    if n == 0:
+        return out
+    if n == 1:
+        out[idx[0]] = 0.5
+        return out
+    srt = sorted(idx, key=lambda i: vals[i])
+    i = 0
+    while i < n:
+        j = i
+        while j + 1 < n and vals[srt[j + 1]] == vals[srt[i]]:
+            j += 1
+        for k in range(i, j + 1):
+            out[srt[k]] = ((i + j) / 2) / (n - 1)
+        i = j + 1
+    return out
+
+
+def rank(cands, comps):
+    """Order candidates by weighted percentile score, best first."""
+    if not cands:
+        return []
+    cols = [(w, pcts([fn(c) for c in cands])) for w, fn in comps]
+    scored = []
+    for i, c in enumerate(cands):
+        num = den = 0.0
+        for w, col in cols:
+            if col[i] is not None:
+                num += w * col[i]
+                den += w
+        scored.append((num / den if den else 0, c["p"]["n"], c))
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    return [c for _, _, c in scored]
+
+
+def row(c, hl, why):
+    p = c["p"]
+    return {"id": p["id"], "n": p["n"], "pos": p["pos"], "team": c["team"], "opp": c["opp"],
+            "gid": c["gid"], "hl": hl, "why": why}
+
+
+def section(key, title, sub, cands, comps, hl, why, top=TOP, empty=None):
+    ranked = rank(cands, comps)[:top]
+    return {"k": key, "title": title, "sub": sub, "rows": [row(c, hl(c), why(c)) for c in ranked],
+            "empty": empty or "Nothing qualifies in today's games."}
+
+
+def team_map(D):
+    m = {}
+    for g in D["games"]:
+        m[g["away"]] = (g["home"], g)
+        m[g["home"]] = (g["away"], g)
+    return m
+
+
+def pool_of(D, grp_key):
+    tm = team_map(D)
+    pool = []
+    for t, ps in (D.get("players") or {}).items():
+        if t not in tm:
+            continue
+        opp, g = tm[t]
+        for p in ps:
+            pool.append({"p": p, "team": t, "opp": opp, "gid": g["id"], "grp": p[grp_key], "g": g})
+    return pool
+
+
+def matchup(D, c, metric):
+    r = ((D["ranks"].get(c["opp"]) or {}).get(c["grp"]) or {}).get(metric)
+    return r
+
+
+def mu_val(D, metric):
+    N = D.get("n") or 32
+
+    def fn(c):
+        r = matchup(D, c, metric)
+        return None if r is None else (r - 1) / max(N - 1, 1)
+    return fn
+
+
+def mu_why(D, c, metric, label):
+    r = matchup(D, c, metric)
+    N = D.get("n") or 32
+    return f"Opponent {c['opp']} rank vs {c['grp']} for {label}: {r}/{N} ({N} = weakest defense)" if r else None
+
+
+def names_out(D, team):
+    return [o["n"] for o in (D.get("outs") or {}).get(team, [])]
+
+
+def clean(lst):
+    return [x for x in lst if x]
+
+
+# ------------------------------------------------------------------ NBA
+NBA_OVER = [("pts", "Points", "PTS", 8.0), ("tpm", "3-pointers", "3PM", 1.0),
+            ("ast", "Assists", "AST", 2.0), ("reb", "Rebounds", "REB", 3.5)]
+
+
+def nba(D):
+    pool = pool_of(D, "pos")
+    vac = {t: sum(o["min"] for o in os) for t, os in (D.get("outs") or {}).items()}
+    secs = []
+
+    # triple double (points / rebounds / assists only; steals and blocks aren't in the feed)
+    def cl(p):
+        return sorted(min(p[m] / 10, 1) for m in ("pts", "reb", "ast"))
+    cands = [c for c in pool if c["p"]["min"] >= 20 and (c["p"]["td3"] > 0 or cl(c["p"])[1] >= 0.7)]
+    secs.append(section(
+        "td3", "Triple-double looks",
+        "Games with 10+ pts, reb and ast (steals/blocks not tracked here), plus how close the averages are.",
+        cands,
+        [(0.35, lambda c: c["p"]["td3"] / max(c["p"]["g"], 1)),
+         (0.20, lambda c: c["p"]["td3_l5"] / max(c["p"]["l5n"], 1)),
+         (0.30, lambda c: sum(min(c["p"]["l5"][m] / 10, 1) for m in ("pts", "reb", "ast")) / 3),
+         (0.15, lambda c: c["p"]["min"])],
+        lambda c: f"{c['p']['td3']} TD3 in {c['p']['g']} g",
+        lambda c: [f"Triple-doubles (P/R/A): {c['p']['td3']} in {c['p']['g']} games, {c['p']['td3_l5']} in last {c['p']['l5n']}",
+                   f"Last 5 avg: {f1(c['p']['l5']['pts'])} pts / {f1(c['p']['l5']['reb'])} reb / {f1(c['p']['l5']['ast'])} ast",
+                   f"Season avg: {f1(c['p']['pts'])} / {f1(c['p']['reb'])} / {f1(c['p']['ast'])} in {f1(c['p']['min'])} min"]))
+
+    for m, title, lbl, floor in NBA_OVER:
+        cands = [c for c in pool if c["p"]["min"] >= 15 and c["p"][m] >= floor and c["p"]["l5n"] >= 3]
+        secs.append(section(
+            m, f"{title} over average",
+            f"Last-5 {lbl} vs season average, opponent weakness, minutes trend and minutes vacated by injuries.",
+            cands,
+            [(0.35, lambda c, m=m: (c["p"]["l5"][m] - c["p"][m]) / c["p"][m]),
+             (0.30, mu_val(D, m)),
+             (0.20, lambda c: (c["p"]["l5"]["min"] - c["p"]["min"]) / max(c["p"]["min"], 1)),
+             (0.15, lambda c: vac.get(c["team"], 0))],
+            lambda c, m=m, lbl=lbl: f"L5 {f1(c['p']['l5'][m])} vs {f1(c['p'][m])} szn",
+            lambda c, m=m, lbl=lbl: clean([
+                f"Last 5 avg {f1(c['p']['l5'][m])} {lbl} vs season {f1(c['p'][m])} ({sgn(c['p']['l5'][m] - c['p'][m])})",
+                mu_why(D, c, m, lbl),
+                f"Minutes: last 5 {f1(c['p']['l5']['min'])} vs season {f1(c['p']['min'])}",
+                ("Teammates out: " + ", ".join(names_out(D, c["team"]))) if names_out(D, c["team"]) else None])))
+
+    # first basket
+    fbx = {}
+    for g in D["games"]:
+        fbx[g["away"]] = (g.get("fbx") or {}).get("away")
+        fbx[g["home"]] = (g.get("fbx") or {}).get("home")
+    cands = [c for c in pool if c["p"].get("ps") and fbx.get(c["team"])]
+
+    def rate(c, k):
+        v = (fbx.get(c["team"]) or {}).get(k) or [0, 0]
+        return v[0] / v[1] if v[1] else None
+    secs.append(section(
+        "fb", "First basket looks",
+        "Projected starters only. First made field goal this season, team scores-first rate, tip-off wins, scoring.",
+        cands,
+        [(0.50, lambda c: c["p"].get("fb", 0) / max(c["p"]["g"], 1)),
+         (0.20, lambda c: rate(c, "sf")), (0.10, lambda c: rate(c, "tip")),
+         (0.20, lambda c: c["p"]["pts"])],
+        lambda c: f"{c['p'].get('fb', 0)} 1st baskets",
+        lambda c: [f"First basket of the game: {c['p'].get('fb', 0)} times in {c['p']['g']} games played",
+                   f"{c['team']} scores first in {fbx[c['team']]['sf'][0]} of {fbx[c['team']]['sf'][1]} games, "
+                   f"wins the tip in {fbx[c['team']]['tip'][0]}",
+                   f"Projected starter, {f1(c['p']['pts'])} pts per game this season"],
+        empty="No first-basket data in this build yet."))
+    return secs
+
+
+# ------------------------------------------------------------------ NHL
+def nhl(D):
+    pool = pool_of(D, "pg")
+    secs = []
+    LBL = {"g": "goals", "a": "assists", "pts": "points"}
+    tl = lambda p: f"TOI L5 {p['l5']['toi']} vs szn {p['toi']}"
+
+    secs.append(section(
+        "goal", "Goal scorer looks", "Goals and shots per game, last-5 goals, opponent weakness at the position.",
+        [c for c in pool if c["p"]["gpg"] >= 0.1],
+        [(0.35, lambda c: c["p"]["goals"] / max(c["p"]["g"], 1)), (0.25, lambda c: c["p"]["sog"]),
+         (0.25, mu_val(D, "g")), (0.15, lambda c: c["p"]["l5"]["g"])],
+        lambda c: f"{c['p']['goals']} G · {f1(c['p']['sog'])} SOG/g",
+        lambda c: clean([f"{c['p']['goals']} goals in {c['p']['g']} games, {c['p']['sh']}% shooting, {c['p']['ppg']} on the power play",
+                         f"Shots {f1(c['p']['sog'])} per game; last 5 goals/game {f1(c['p']['l5']['g'])}",
+                         mu_why(D, c, "g", "goals")])))
+
+    secs.append(section(
+        "ast", "Assist looks", "Assists per game, last-5 assists, opponent weakness, ice time.",
+        [c for c in pool if c["p"]["apg"] >= 0.2],
+        [(0.35, lambda c: c["p"]["apg"]), (0.20, lambda c: c["p"]["l5"]["a"]),
+         (0.25, mu_val(D, "a")), (0.20, lambda c: c["p"]["toi_s"])],
+        lambda c: f"{f1(c['p']['apg'])} A/g · L5 {f1(c['p']['l5']['a'])}",
+        lambda c: clean([f"{f1(c['p']['apg'])} assists per game this season, {f1(c['p']['l5']['a'])} over the last 5",
+                         mu_why(D, c, "a", "assists"), f"Ice time {c['p']['toi']} per game"])))
+
+    secs.append(section(
+        "pts", "Points over average", "Last-5 points vs season average, opponent weakness, ice-time trend.",
+        [c for c in pool if c["p"]["pts"] >= 0.5 and c["p"]["l5n"] >= 3],
+        [(0.40, lambda c: (c["p"]["l5"]["pts"] - c["p"]["pts"]) / max(c["p"]["pts"], 0.3)),
+         (0.30, mu_val(D, "pts")), (0.30, lambda c: c["p"]["l5s"] - c["p"]["toi_s"])],
+        lambda c: f"L5 {f1(c['p']['l5']['pts'])} vs {f1(c['p']['pts'])} szn",
+        lambda c: clean([f"Last 5 avg {f1(c['p']['l5']['pts'])} pts vs season {f1(c['p']['pts'])} ({sgn(c['p']['l5']['pts'] - c['p']['pts'])})",
+                         mu_why(D, c, "pts", "points"), tl(c["p"])])))
+
+    secs.append(section(
+        "multi", "Multi-goal and hat trick looks", "Count of 2+ goal games and hat tricks, shot volume, opponent weakness.",
+        [c for c in pool if c["p"]["g2"] > 0],
+        [(0.40, lambda c: c["p"]["g2"] / max(c["p"]["g"], 1)), (0.15, lambda c: c["p"]["ht"] / max(c["p"]["g"], 1)),
+         (0.25, lambda c: c["p"]["sog"]), (0.20, mu_val(D, "g"))],
+        lambda c: f"{c['p']['g2']} multi-G · {c['p']['ht']} HT",
+        lambda c: clean([f"{c['p']['g2']} games with 2+ goals and {c['p']['ht']} hat tricks in {c['p']['g']} games",
+                         f"Shots {f1(c['p']['sog'])} per game, {c['p']['goals']} goals total",
+                         mu_why(D, c, "g", "goals")])))
+
+    tfx = {}
+    for g in D["games"]:
+        tfx[g["away"]] = (g.get("fgx") or {}).get("away")
+        tfx[g["home"]] = (g.get("fgx") or {}).get("home")
+
+    def trate(team, k):
+        v = (tfx.get(team) or {}).get(k) or [0, 0]
+        return v[0] / v[1] if v[1] else None
+    secs.append(section(
+        "first", "First goal looks", "First-goal count, goals per game, team scores-first rate, opponent concedes-first rate.",
+        [c for c in pool if tfx.get(c["team"]) and (c["p"].get("fg", 0) > 0 or c["p"]["gpg"] >= 0.3)],
+        [(0.45, lambda c: c["p"].get("fg", 0) / max(c["p"]["g"], 1)), (0.25, lambda c: c["p"]["gpg"]),
+         (0.15, lambda c: trate(c["team"], "sf")), (0.15, lambda c: trate(c["opp"], "cf"))],
+        lambda c: f"{c['p'].get('fg', 0)} 1st goals",
+        lambda c: [f"Scored his team's first goal {c['p'].get('fg', 0)} times in {c['p']['g']} games",
+                   f"{c['team']} scores first in {tfx[c['team']]['sf'][0]} of {tfx[c['team']]['sf'][1]} games",
+                   f"{c['opp']} gives up the first goal in {(tfx.get(c['opp']) or {}).get('cf', [0, 0])[0]} of {(tfx.get(c['opp']) or {}).get('cf', [0, 0])[1]}"],
+        empty="No first-goal data in this build yet."))
+    return secs
+
+
+# ------------------------------------------------------------------ NFL
+def nfl(D):
+    pool = [c for c in pool_of(D, "pos") if c["p"]["g"] >= 4]     # rates need a few games behind them
+    for c in pool:
+        g = c["g"]
+        c["imp"] = g.get("aimp") if c["team"] == g["away"] else g.get("himp")
+    secs = []
+    td_key = lambda c: "rush" if c["grp"] == "QB" else "TD"
+    rz = lambda p: (p["rzc"] + p["rztgt"]) / max(p["g"], 1)
+    tdn = lambda p: p["rtd"] if p["pos"] == "QB" else p["td"]
+    imp_why = lambda c: f"Team expected points: {c['imp']}" if c["imp"] else None
+
+    def mu_td(c):
+        r = matchup(D, c, td_key(c))
+        return None if r is None else (r - 1) / 31
+
+    def why_td(c):
+        r = matchup(D, c, td_key(c))
+        return f"Opponent {c['opp']} rank vs {c['grp']} for {'rush yards' if c['grp'] == 'QB' else 'TDs allowed'}: {r}/32 (32 = weakest)" if r else None
+
+    secs.append(section(
+        "td", "Anytime TD looks", "TDs per game, red-zone touches, opponent weakness, team expected points.",
+        [c for c in pool if tdn(c["p"]) >= 1],
+        [(0.35, lambda c: tdn(c["p"]) / max(c["p"]["g"], 1)), (0.25, lambda c: rz(c["p"])),
+         (0.25, mu_td), (0.15, lambda c: c["imp"])],
+        lambda c: f"{tdn(c['p'])} TD in {c['p']['g']} g",
+        lambda c: clean([f"{tdn(c['p'])} touchdowns in {c['p']['g']} games",
+                         f"Red-zone touches {c['p']['rzc'] + c['p']['rztgt']} ({c['p']['rzs']}% of team red-zone plays), goal-line carries {c['p']['glc']}",
+                         why_td(c), imp_why(c)])))
+
+    secs.append(section(
+        "mtd", "Multi-TD looks", "Games with 2+ TDs, TDs per game, red-zone touches, opponent weakness.",
+        [c for c in pool if c["p"].get("mtd", 0) >= 1],
+        [(0.40, lambda c: c["p"]["mtd"] / max(c["p"]["g"], 1)), (0.25, lambda c: tdn(c["p"]) / max(c["p"]["g"], 1)),
+         (0.20, lambda c: rz(c["p"])), (0.15, mu_td)],
+        lambda c: f"{c['p']['mtd']} multi-TD game{'s' if c['p']['mtd'] != 1 else ''}",
+        lambda c: clean([f"{c['p']['mtd']} games with 2+ TDs out of {c['p']['g']}; {tdn(c['p'])} TDs total",
+                         f"Red-zone touches {c['p']['rzc'] + c['p']['rztgt']}, goal-line carries {c['p']['glc']}", why_td(c)])))
+
+    secs.append(section(
+        "ftd", "First TD looks", "First-TD count, red-zone touches, team expected points, opponent weakness.",
+        [c for c in pool if c["p"]["ftd"] >= 1],
+        [(0.40, lambda c: c["p"]["ftd"] / max(c["p"]["g"], 1)), (0.20, lambda c: rz(c["p"])),
+         (0.20, lambda c: c["imp"]), (0.20, mu_td)],
+        lambda c: f"{c['p']['ftd']} 1st TD",
+        lambda c: clean([f"Scored the game's first TD {c['p']['ftd']} times in {c['p']['g']} games",
+                         f"Red-zone share {c['p']['rzs']}% of team red-zone plays", imp_why(c), why_td(c)])))
+
+    def l5avg(p, i):
+        v = [r["s"][i] for r in p["l5r"] if not r.get("x")]
+        return sum(v) / len(v) if v else None
+
+    qbs = [c for c in pool if c["p"]["pos"] == "QB" and c["p"]["rush"] >= 8]
+    secs.append(section(
+        "qbr", "QB rush yards over average", "Last-5 rush yards vs season, season rushing, opponent QB-rush weakness.",
+        qbs,
+        [(0.30, lambda c: (l5avg(c["p"], 3) or 0) - c["p"]["rush"]), (0.35, lambda c: c["p"]["rush"]),
+         (0.35, mu_val(D, "rush"))],
+        lambda c: f"L5 {f1(l5avg(c['p'], 3) or 0)} vs {f1(c['p']['rush'])} szn",
+        lambda c: clean([f"Rush yards: last 5 avg {f1(l5avg(c['p'], 3) or 0)} vs season {f1(c['p']['rush'])}",
+                         mu_why(D, c, "rush", "rush yards"), f"{c['p']['rtd']} rushing TDs this season"])))
+
+    rbs = [c for c in pool if c["p"]["pos"] == "RB" and c["p"]["recy"] >= 10]
+    secs.append(section(
+        "rbrec", "RB receiving yards over average", "Last-5 receiving yards vs season, targets, opponent RB-receiving weakness.",
+        rbs,
+        [(0.35, lambda c: ((l5avg(c["p"], 3) or 0) - c["p"]["recy"]) / c["p"]["recy"]), (0.25, lambda c: c["p"]["tgt"]),
+         (0.25, mu_val(D, "rec")), (0.15, lambda c: c["p"]["rec"])],
+        lambda c: f"L5 {f1(l5avg(c['p'], 3) or 0)} vs {f1(c['p']['recy'])} szn",
+        lambda c: clean([f"Receiving yards: last 5 avg {f1(l5avg(c['p'], 3) or 0)} vs season {f1(c['p']['recy'])}",
+                         f"{f1(c['p']['tgt'])} targets and {f1(c['p']['rec'])} catches per game",
+                         mu_why(D, c, "rec", "receiving yards")])))
+
+    wrte = [c for c in pool if c["p"]["pos"] in ("WR", "TE")]
+    secs.append(section(
+        "yhi", "High yards, low receptions", "Big-play pass catchers: most yards per catch. Suits yards over / receptions under.",
+        [c for c in wrte if c["p"]["rec"] >= 2.5],
+        [(0.50, lambda c: c["p"]["ypr"]), (0.25, lambda c: c["p"]["recy"]), (0.25, mu_val(D, "yds"))],
+        lambda c: f"{f1(c['p']['ypr'])} y/r · {f1(c['p']['rec'])} rec/g",
+        lambda c: clean([f"{f1(c['p']['ypr'])} yards per catch on {f1(c['p']['rec'])} catches ({f1(c['p']['recy'])} yds) per game",
+                         mu_why(D, c, "yds", "receiving yards")])))
+
+    secs.append(section(
+        "rhi", "High receptions, low yards", "Volume catchers: lowest yards per catch with real catch volume. Suits receptions over / yards under.",
+        [c for c in wrte if c["p"]["rec"] >= 3],
+        [(0.40, lambda c: c["p"]["rec"]), (0.35, lambda c: -c["p"]["ypr"]), (0.25, mu_val(D, "rec"))],
+        lambda c: f"{f1(c['p']['rec'])} rec/g · {f1(c['p']['ypr'])} y/r",
+        lambda c: clean([f"{f1(c['p']['rec'])} catches per game at only {f1(c['p']['ypr'])} yards per catch ({f1(c['p']['tgt'])} targets)",
+                         mu_why(D, c, "rec", "receptions")])))
+    return secs
+
+
+def make(sport, D):
+    return {"NFL": nfl, "NBA": nba, "NHL": nhl}[sport](D)

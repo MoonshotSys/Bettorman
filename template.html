@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#09090b">
+<title>BETTORMAN.SYS</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#09090b;--bg2:#111113;--bg3:#18181b;--bg4:#222226;
+  --border:#2e2e33;--border2:#3d3d44;
+  --text:#ffffff;--text2:#e4e4e7;--text3:#a1a1aa;
+  --pink:#ff2d9b;--pink-bg:#2a0018;--pink-dim:#4a0030;
+  --cyan:#00e5ff;--cyan-bg:#001a20;--cyan-dim:#003040;
+  --amber:#fbbf24;--amber-bg:#2a1f00;--amber-dim:#3a2c00;
+  --green:#22d3a0;--green-bg:#052a1f;--green-dim:#0a3d2c;
+  --red:#f87171;--red-bg:#2a0d0d;--red-dim:#3a1515;
+  --orange:#fb923c;--orange-bg:#2a1500;--orange-dim:#3a2200;
+  --blue:#60a5fa;--blue-bg:#0b1a33;--blue-dim:#1e3a6e;
+  --purple:#c084fc;--purple-bg:#1a0d2e;--purple-dim:#2a1a45;
+  --r:12px;--r-sm:8px;--r-xs:4px;
+  --mono:'JetBrains Mono',ui-monospace,Menlo,monospace;
+  --sans:'DM Sans',-apple-system,system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{font-size:16px;-webkit-text-size-adjust:100%}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);min-height:100vh;max-width:480px;margin:0 auto;padding-bottom:60px;-webkit-font-smoothing:antialiased}
+button{font-family:inherit;color:inherit}
+
+/* header */
+.hdr-wrap{position:sticky;top:0;background:var(--bg);z-index:50}
+.hdr{padding:10px 12px 6px;display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.hdr-title{font-family:var(--mono);font-size:17px;font-weight:700;letter-spacing:.08em;display:flex;align-items:center;gap:8px}
+.hdr-title .g{background:linear-gradient(90deg,#00e5ff 0%,#c0e8ff 35%,#ffffff 55%,#ffb0d8 75%,#ff2d9b 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.live{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);animation:pulse 2s infinite;flex-shrink:0}
+.live.stale{background:var(--amber);box-shadow:0 0 8px var(--amber)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.hdr-date{font-family:var(--mono);font-size:10px;color:var(--text3);letter-spacing:.05em;margin-top:2px}
+.hdr-right{text-align:right;font-family:var(--mono);font-size:10px;color:var(--text3);line-height:1.5}
+
+/* tabs */
+.tabs{display:flex;border-top:1px solid var(--border);border-bottom:1px solid var(--border);background:var(--bg)}
+.tab{flex:1;padding:10px 6px;font-size:12px;font-weight:600;color:var(--text3);background:none;border:none;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;text-align:center;letter-spacing:.04em}
+.tab.on{color:var(--green);border-bottom-color:var(--green)}
+.tabs.sub .tab{font-size:11px;font-weight:500;padding:8px 6px}
+.tabs.sub .tab.on{color:var(--cyan);border-bottom-color:var(--cyan)}
+.tbadge{display:inline-flex;background:var(--bg4);border-radius:10px;padding:1px 6px;font-size:9px;margin-left:4px;color:var(--text2);font-family:var(--mono)}
+
+/* filters */
+.filters{display:flex;gap:5px;padding:6px 10px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--border);background:var(--bg)}
+.filters::-webkit-scrollbar{display:none}
+.fchip{flex-shrink:0;padding:4px 10px;border-radius:20px;border:1px solid var(--border2);background:var(--bg3);color:var(--text3);font-size:10px;font-family:var(--mono);cursor:pointer;white-space:nowrap}
+.fchip.on{background:var(--green-bg);border-color:var(--green);color:var(--green)}
+
+.legend{display:flex;gap:6px;align-items:center;padding:7px 10px 2px;font-family:var(--mono);font-size:9px;color:var(--text3);flex-wrap:wrap}
+
+/* game cards */
+.games{padding:6px;display:flex;flex-direction:column;gap:8px}
+.gcard{border:1px solid var(--border);border-radius:var(--r);background:var(--bg2);overflow:hidden}
+.gtop{background:var(--bg3);padding:9px 10px 8px;cursor:pointer;border:none;width:100%;text-align:left;display:block}
+.gtop-row{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:4px}
+.tabbr{font-family:var(--mono);font-size:16px;font-weight:700}
+.tabbr.r{text-align:right}
+.trec{font-size:9px;color:var(--text3);font-family:var(--mono);margin-top:1px}
+.trec.r{text-align:right}
+.gcenter{text-align:center}
+.gday{font-family:var(--mono);font-size:9px;color:var(--text3)}
+.gtime{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--text2)}
+.gml{font-size:9px;color:var(--text3);margin-top:1px;font-family:var(--mono)}
+.gmeta{display:flex;align-items:center;gap:5px;margin-top:7px;flex-wrap:wrap}
+.badge{font-family:var(--mono);font-size:9px;padding:2px 6px;border-radius:var(--r-xs);border:1px solid var(--border2);background:var(--bg4);color:var(--text2)}
+.badge.div{background:var(--purple-bg);border-color:var(--purple-dim);color:var(--purple)}
+.badge.meet{background:var(--cyan-bg);border-color:var(--cyan-dim);color:var(--cyan)}
+.earr{margin-left:auto;font-size:10px;color:var(--text3);transition:transform .2s}
+.gcard.open .earr{transform:rotate(180deg)}
+.panel{display:none;border-top:1px solid var(--border)}
+.gcard.open .panel{display:block}
+
+/* matchup section */
+.sec{padding:8px 8px 10px;border-bottom:1px solid var(--border)}
+.sec:last-child{border-bottom:none}
+.sec-h{font-family:var(--mono);font-size:11px;font-weight:700;margin-bottom:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.sec-h .vs{color:var(--text3);font-weight:500;font-size:9px}
+.dvp{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:8px}
+.dv{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r-sm);padding:4px 6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dv-pos{font-family:var(--mono);font-size:10px;font-weight:700;color:var(--text2);min-width:20px}
+.dv-m{display:flex;align-items:center;gap:3px;font-family:var(--mono);font-size:8px;color:var(--text3)}
+
+/* rank chips: 1 = best defense (red), 32 = worst defense (green) */
+.rk{display:inline-block;min-width:20px;text-align:center;font-family:var(--mono);font-size:10px;font-weight:700;padding:1px 4px;border-radius:4px;border:1px solid}
+.t1{background:var(--red-bg);border-color:var(--red-dim);color:var(--red)}
+.t2{background:var(--orange-bg);border-color:var(--orange-dim);color:var(--orange)}
+.t3{background:var(--amber-bg);border-color:var(--amber-dim);color:var(--amber)}
+.t4{background:var(--bg4);border-color:var(--border2);color:var(--text2)}
+.t5{background:var(--cyan-bg);border-color:var(--cyan-dim);color:var(--cyan)}
+.t6{background:var(--green-bg);border-color:var(--green-dim);color:var(--green)}
+
+/* player cards */
+.pl{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r-sm);padding:7px 8px;margin-top:5px}
+.pl.back{border-color:var(--blue-dim)}
+.pl-hit{cursor:pointer}
+.pl-name.back{color:var(--blue)}
+.tag{font-family:var(--mono);font-size:8px;border-radius:var(--r-xs);padding:1px 5px;white-space:nowrap;border:1px solid}
+.tag.blue{color:var(--blue);background:var(--blue-bg);border-color:var(--blue-dim)}
+.tag.amber{color:var(--amber);background:var(--amber-bg);border-color:var(--amber-dim)}
+.pl-more{font-family:var(--mono);font-size:8px;color:var(--text3);text-align:center;margin-top:5px;letter-spacing:.06em}
+.l5{margin-top:7px;border-top:1px solid var(--border);padding-top:6px}
+.l5r{display:grid;gap:2px;align-items:center;padding:3px 0;font-family:var(--mono);font-size:10px;text-align:right;border-bottom:1px solid var(--bg4)}
+.l5r.h{font-size:8px;color:var(--text3);text-transform:uppercase;border-bottom:1px solid var(--border2)}
+.l5r.avg{font-weight:700;color:var(--amber);border-bottom:none;border-top:1px solid var(--border2);margin-top:2px}
+.l5r.dnp{display:block;text-align:left;color:var(--text3)}
+.l5w{text-align:left;color:var(--text2);white-space:nowrap}
+.l5w em{font-style:normal;font-size:6px;color:var(--amber);background:var(--amber-bg);border:1px solid var(--amber-dim);border-radius:3px;padding:0 3px;margin-left:3px}
+.l5x{margin-left:8px;color:var(--red);font-size:9px}
+.l5n{font-family:var(--mono);font-size:8px;color:var(--text3);margin-bottom:3px}
+.out-h{font-family:var(--mono);font-size:9px;color:var(--red);margin:9px 0 2px;letter-spacing:.08em}
+.out-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;border:1px solid var(--red-dim);background:var(--red-bg);color:var(--red);border-radius:var(--r-sm);padding:6px 8px;margin-top:4px;font-family:var(--mono);font-size:10px}
+.out-line b{font-size:9px;border:1px solid var(--red-dim);border-radius:3px;padding:0 4px}
+.out-line .oname{font-weight:700;font-size:11px}
+.out-line .oinj{opacity:.75}
+.out-line .ostat{color:#fca5a5;width:100%;font-size:9px}
+.pl-top{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.pos{font-family:var(--mono);font-size:9px;font-weight:700;padding:2px 5px;border-radius:var(--r-xs);border:1px solid}
+.pos.QB{background:var(--pink-bg);color:var(--pink);border-color:var(--pink-dim)}
+.pos.RB{background:var(--green-bg);color:var(--green);border-color:var(--green-dim)}
+.pos.WR{background:var(--cyan-bg);color:var(--cyan);border-color:var(--cyan-dim)}
+.pos.TE{background:var(--purple-bg);color:var(--purple);border-color:var(--purple-dim)}
+.pl-name{font-size:13px;font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.warn{font-family:var(--mono);font-size:8px;color:var(--amber);background:var(--amber-bg);border:1px solid var(--amber-dim);border-radius:var(--r-xs);padding:1px 5px;white-space:nowrap}
+.star{background:none;border:none;font-size:18px;line-height:1;color:var(--border2);cursor:pointer;padding:0 2px}
+.star.on{color:var(--amber)}
+.pl-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:6px 2px}
+.c{display:flex;flex-direction:column;align-items:center;gap:1px;text-align:center}
+.c b{font-family:var(--mono);font-size:12px;font-weight:700}
+.c i{font-style:normal;font-size:7px;color:var(--text3);text-transform:uppercase;letter-spacing:.04em;font-family:var(--mono)}
+.c .rk{font-size:9px;min-width:18px;padding:0 3px}
+.c.hl b{color:var(--amber)}
+
+
+.pos.G{background:var(--cyan-bg);color:var(--cyan);border-color:var(--cyan-dim)}
+.pos.F{background:var(--green-bg);color:var(--green);border-color:var(--green-dim)}
+.pos.C{background:var(--pink-bg);color:var(--pink);border-color:var(--pink-dim)}
+.pos.W,.pos.L{background:var(--green-bg);color:var(--green);border-color:var(--green-dim)}
+.pos.R{background:var(--cyan-bg);color:var(--cyan);border-color:var(--cyan-dim)}
+.pos.D{background:var(--purple-bg);color:var(--purple);border-color:var(--purple-dim)}
+.tag.green{color:var(--green);background:var(--green-bg);border-color:var(--green-dim)}
+.tag.cyan{color:var(--cyan);background:var(--cyan-bg);border-color:var(--cyan-dim)}
+.c .sub{font-size:7px;color:var(--text3);font-family:var(--mono);margin-top:-1px}
+.dvp.wide{grid-template-columns:1fr}
+.badge.live{background:var(--red-bg);border-color:var(--red-dim);color:var(--red)}
+.badge.final{color:var(--text3)}
+.tags-row{display:flex;flex-wrap:wrap;gap:3px}
+.empty{margin:40px 16px;padding:24px 16px;border:1px dashed var(--border2);border-radius:var(--r);text-align:center;color:var(--text3);font-size:13px;line-height:1.6}
+.empty b{display:block;font-family:var(--mono);color:var(--text2);margin-bottom:6px;font-size:14px}
+.wl-game{font-family:var(--mono);font-size:10px;color:var(--text3);padding:10px 10px 0}
+.grp-h{font-family:var(--mono);font-size:9px;letter-spacing:.08em;color:var(--text3);margin:9px 0 0;display:flex;align-items:center;gap:8px}
+.grp-h::after{content:"";flex:1;border-top:1px solid var(--border2)}
+.grp-h.first{margin-top:2px;color:var(--green)}
+.fbline{font-family:var(--mono);font-size:9px;color:var(--text3);padding:7px 10px;border-bottom:1px solid var(--border);line-height:1.6}
+.fbline b{color:var(--cyan);font-weight:600}
+.l5x2{font-family:var(--mono);font-size:9px;color:var(--text3);margin-top:6px;line-height:1.6}
+.l5x2 b{color:var(--amber)}
+.lk{margin:8px 6px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg2);overflow:hidden}
+.lk-h{padding:9px 10px 7px;background:var(--bg3);border-bottom:1px solid var(--border)}
+.lk-t{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--green)}
+.lk-s{font-size:9px;color:var(--text3);margin-top:2px;line-height:1.4}
+.lk-r{display:block;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid var(--bg4);padding:8px 10px;cursor:pointer}
+.lk-r:last-child{border-bottom:none}
+.lk-top{display:flex;align-items:center;gap:7px}
+.lk-n{font-family:var(--mono);font-size:10px;color:var(--text3);width:12px}
+.lk-name{font-size:13px;font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lk-hl{font-family:var(--mono);font-size:10px;color:var(--amber);white-space:nowrap}
+.lk-g{font-family:var(--mono);font-size:9px;color:var(--text3);margin:3px 0 0 19px}
+.lk-why{margin:6px 0 0 19px;padding:6px 8px;background:var(--bg3);border-radius:var(--r-sm);font-size:10px;color:var(--text2);line-height:1.5}
+.lk-why div+div{margin-top:3px}
+.lk-e{padding:12px 10px;font-size:10px;color:var(--text3);font-family:var(--mono)}
+.note{font-size:10px;color:var(--text3);padding:8px 12px;font-family:var(--mono);line-height:1.5}
+</style>
+</head>
+<body>
+<div class="hdr-wrap">
+  <div class="hdr">
+    <div>
+      <div class="hdr-title"><span class="g">BETTORMAN.SYS</span><span class="live" id="live"></span></div>
+      <div class="hdr-date" id="appDate">—</div>
+    </div>
+    <div class="hdr-right" id="hdrRight"></div>
+  </div>
+  <div class="tabs" id="sportTabs"></div>
+  <div class="tabs sub" id="pageTabs"></div>
+  <div class="filters" id="filters"></div>
+</div>
+<div id="view"></div>
+
+<script>
+const BUILT_AT = "{{BUILT_AT}}";
+// {{NFL_DATA}}
+// {{NBA_DATA}}
+// {{NHL_DATA}}
+
+const DATA = {NFL: NFL_DATA, NBA: NBA_DATA, NHL: NHL_DATA};
+const SPORTS = ['NFL', 'NBA', 'NHL'];
+const PAGES = ['Games', 'Watchlist', 'Looks'];
+const POSTXT = {L: 'LW', R: 'RW'};
+const ptxt = p => POSTXT[p] || p;
+const NBAL = {pts: 'PTS', tpm: '3PM', reb: 'REB', ast: 'AST', pra: 'PRA'};
+const NHLL = {sog: 'SOG', g: 'G', a: 'A', pts: 'PTS'};
+const CFG = {
+  NFL: {pos: ['QB', 'RB', 'WR', 'TE'], who: 'OFFENSE', wide: false,
+    lbl: {QB: {pass: 'PASS', pTD: 'pTD', rush: 'RUSH'}, RB: {rush: 'RUSH', rec: 'REC', TD: 'TD'},
+      WR: {yds: 'YDS', rec: 'REC', TD: 'TD'}, TE: {yds: 'YDS', rec: 'REC', TD: 'TD'}}},
+  NBA: {pos: ['G', 'F', 'C'], who: 'PLAYERS', wide: true, lbl: {G: NBAL, F: NBAL, C: NBAL}},
+  NHL: {pos: ['C', 'L', 'R', 'D'], who: 'PLAYERS', wide: true, lbl: {C: NHLL, L: NHLL, R: NHLL, D: NHLL}}
+};
+const L5H = {NFL: {QB: ['ATT', 'YDS', 'pTD', 'RUSH', 'rTD'], RB: ['CAR', 'YDS', 'REC', 'RECY', 'TD'],
+  WR: ['TGT', 'REC', 'YDS', 'TD'], TE: ['TGT', 'REC', 'YDS', 'TD']},
+  NBA: ['MIN', 'PTS', '3PM', 'REB', 'AST', 'PRA'], NHL: ['TOI', 'SOG', 'G', 'A', 'PTS']};
+let sport = 'NFL', page = 'Games', dayF = 'ALL', RN = 32;
+const openGames = new Set(), openPl = new Set();
+let watch = new Set();
+try {
+  watch = new Set(JSON.parse(localStorage.getItem('bm_watch') || '[]').map(k => String(k).includes(':') ? k : 'NFL:' + k));
+} catch (e) {}
+function saveWatch() { try { localStorage.setItem('bm_watch', JSON.stringify([...watch])); } catch (e) {} }
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const f1 = x => (Math.round(x * 10) / 10).toFixed(1);
+function tier(r) { const f = r / RN; return f <= 5 / 32 ? 1 : f <= 11 / 32 ? 2 : f <= 16 / 32 ? 3 : f <= 21 / 32 ? 4 : f <= 27 / 32 ? 5 : 6; }
+function rk(r) { return r == null ? '' : `<span class="rk t${tier(r)}">${r}</span>`; }
+function cell(val, lbl, rank, hl, sub) {
+  return `<div class="c${hl ? ' hl' : ''}"><b>${val}</b><i>${lbl}</i>${rank != null ? rk(rank) : ''}${sub ? `<span class="sub">${sub}</span>` : ''}</div>`;
+}
+function fmtTime(t) {
+  if (!t) return 'TBD';
+  const [h, m] = t.split(':').map(Number);
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
+}
+function dayLabel(d) {
+  const [y, m, dd] = d.split('-').map(Number);
+  const w = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(y, m - 1, dd).getDay()];
+  return `${w} ${m}/${dd}`;
+}
+function ml(x) { return x === '' || x == null ? 'n/a' : (Number(x) > 0 ? '+' : '') + Number(x); }
+function mdy(s) { return s ? `${Number(s.slice(0, 2))}/${Number(s.slice(3, 5))}` : ''; }
+const key = p => sport + ':' + p.id;
+
+/* ---------- last-5 panel ---------- */
+function l5Extra(p) {
+  if (sport === 'NBA') return `<div class="l5x2">1ST BASKET OF GAME: <b>${p.fb || 0}</b> · TRIPLE-DOUBLES (P/R/A): <b>${p.td3 || 0}</b> season, <b>${p.td3_l5 || 0}</b> in L5</div>`;
+  if (sport === 'NHL') return `<div class="l5x2">1ST GOAL OF GAME: <b>${p.fg || 0}</b> · 2+ GOAL GAMES: <b>${p.g2}</b> · HAT TRICKS: <b>${p.ht}</b></div>`;
+  return '';
+}
+function l5Panel(p) {
+  const H = sport === 'NFL' ? L5H.NFL[p.pos] : L5H[sport], cols = `grid-template-columns:${sport === 'NFL' ? '1.9fr' : '2.5fr'} repeat(${H.length},1fr)`;
+  const played = p.l5r.filter(r => !r.x);
+  const avg = H.map((_, i) => {
+    if (sport === 'NHL' && i === 0) return p.l5.toi;
+    const v = played.map(r => Number(r.s[i]));
+    return v.length ? f1(v.reduce((a, b) => a + b, 0) / v.length) : '–';
+  });
+  const label = r => {
+    if (sport === 'NFL') return `W${r.w} ${r.o}${r.f ? '<em>1st TD</em>' : ''}`;
+    if (sport === 'NBA') return `${r.d} ${r.o}${r.st ? '<em>START</em>' : ''}`;
+    return `${r.d} ${r.o}${r.s && r.s[2] >= 3 ? '<em>HAT TRICK</em>' : r.s && r.s[2] >= 2 ? '<em>2 G</em>' : ''}`;
+  };
+  const dnpLabel = r => sport === 'NFL' ? `W${r.w} ${r.o}` : `${r.d} ${r.o}`;
+  const rows = p.l5r.map(r => r.x
+    ? `<div class="l5r dnp"><span class="l5w">${dnpLabel(r)}</span><span class="l5x">DNP</span></div>`
+    : `<div class="l5r" style="${cols}"><span class="l5w">${label(r)}</span>${r.s.map(v => `<span>${v}</span>`).join('')}</div>`).join('');
+  return `<div class="l5"><div class="l5n">LAST 5 TEAM GAMES · ${played.length} played</div>
+    <div class="l5r h" style="${cols}"><span class="l5w">GAME</span>${H.map(h => `<span>${h}</span>`).join('')}</div>
+    ${rows}<div class="l5r avg" style="${cols}"><span class="l5w">L5 AVG</span>${avg.map(v => `<span>${v}</span>`).join('')}</div>${l5Extra(p)}</div>`;
+}
+
+/* ---------- player cards ---------- */
+function ranksFor(D, dfn, pos) { return ((D.ranks[dfn] || {})[pos]) || {}; }
+
+function tagsNFL(p) {
+  return (p.back ? `<span class="tag blue">last played wk ${p.lw}</span>` : '') +
+    (p.st === 'Q' ? `<span class="tag amber">Q${p.inj ? ' · ' + esc(p.inj) : ''}</span>` : '') +
+    (p.st === 'DNP' ? '<span class="tag amber">DNP practice</span>' : '');
+}
+function tagsGeneric(p) {
+  return (p.tags || []).map(t => `<span class="tag ${t.startsWith('NEW') ? 'green' : 'cyan'}">${esc(t)}</span>`).join('') +
+    (p.back ? `<span class="tag blue">last played ${mdy(p.lastp)}</span>` : '') +
+    (p.st === 'Day-To-Day' ? `<span class="tag amber">DTD${p.inj ? ' · ' + esc(p.inj.slice(0, 40)) : ''}</span>` : '');
+}
+
+function cellsFor(p, R) {
+  if (sport === 'NBA') {
+    const l = p.l5, s = k => 'szn ' + f1(p[k]);
+    return cell(f1(l.min), 'MIN', null, false, s('min')) + cell(f1(l.pts), 'PTS', R.pts, false, s('pts')) +
+      cell(f1(l.tpm), '3PM', R.tpm, false, s('tpm')) + cell(f1(l.reb), 'REB', R.reb, false, s('reb')) +
+      cell(f1(l.ast), 'AST', R.ast, false, s('ast')) + cell(f1(l.pra), 'PRA', R.pra, false, s('pra')) +
+      cell(p.starts + '/' + p.g, 'STARTS');
+  }
+  if (sport === 'NHL') {
+    const l = p.l5;
+    return cell(l.toi, 'TOI', null, false, 'szn ' + p.toi) + cell(f1(l.sog), 'SOG', R.sog, false, 'szn ' + f1(p.sog)) +
+      cell(f1(l.g), 'G', R.g, false, 'szn ' + f1(p.gpg)) + cell(f1(l.a), 'A', R.a, false, 'szn ' + f1(p.apg)) +
+      cell(f1(l.pts), 'PTS', R.pts, false, 'szn ' + f1(p.pts)) + cell(p.goals, 'GOALS', null, false, p.sh + '% sh') +
+      cell(p.g2, '2+G GAMES') + cell(p.ht, 'HAT TRICKS', null, p.ht > 0) + cell(p.ppg, 'PP GOALS') + cell(p.g, 'GP');
+  }
+  if (p.pos === 'QB') {
+    return cell(f1(p.att), 'ATT/g') + cell(f1(p.yds), 'YDS/g', R.pass) + cell(p.ptd, 'pTD', R.pTD) +
+      cell(f1(p.rush), 'RUSH/g', R.rush) + cell(p.rtd, 'rTD') + cell(p.deep, 'DEEP') + cell(p.rzp + '%', 'RZ PASS');
+  }
+  if (p.pos === 'RB') {
+    return cell(f1(p.car), 'CAR/g') + cell(f1(p.rush), 'RUSH/g', R.rush) + cell(p.rzc, 'RZ CAR') + cell(p.glc, 'GL CAR') +
+      cell(f1(p.rec), 'REC/g') + cell(f1(p.recy), 'RECY/g', R.rec) + cell(p.td, 'TD', R.TD, p.td >= 8) +
+      cell(p.ftd, '1st TD', null, p.ftd >= 2) + cell(p.rzs + '%', 'RZ%');
+  }
+  return cell(f1(p.tgt), 'TGT/g') + cell(f1(p.rec), 'REC/g', R.rec) + cell(f1(p.recy), 'RECY/g', R.yds) +
+    cell(f1(p.ypr), 'Y/R') + cell(p.rztgt, 'RZ TGT') + cell(p.td, 'TD', R.TD, p.td >= 6) +
+    cell(p.ftd, '1st TD', null, p.ftd >= 2) + cell(p.rzs + '%', 'RZ%');
+}
+
+function playerCard(p, dfn, D) {
+  const grp = sport === 'NHL' ? p.pg : p.pos;
+  const R = ranksFor(D, dfn, grp);
+  const k = key(p), star = watch.has(k), open = openPl.has(k);
+  const tags = sport === 'NFL' ? tagsNFL(p) : tagsGeneric(p);
+  return `<div class="pl${p.back ? ' back' : ''}">
+    <div class="pl-hit" data-act="pl" data-pid="${esc(k)}">
+    <div class="pl-top"><span class="pos ${sport === 'NHL' ? p.pg : p.pos}">${ptxt(p.pos)}</span><span class="pl-name${p.back ? ' back' : ''}">${esc(p.n)}</span>
+    <button class="star${star ? ' on' : ''}" data-act="star" data-pid="${esc(k)}" aria-label="star player">${star ? '★' : '☆'}</button></div>
+    ${tags ? `<div class="tags-row" style="margin:-2px 0 6px">${tags}</div>` : ''}
+    <div class="pl-stats">${cellsFor(p, R)}</div>
+    <div class="pl-more">${open ? '▲ HIDE LAST 5' : '▼ LAST 5 GAMES'}</div></div>
+    ${open ? l5Panel(p) : ''}</div>`;
+}
+
+function outLine(p) {
+  let stats;
+  if (sport === 'NFL') {
+    stats = p.pos === 'QB' ? `${f1(p.att)} att · ${f1(p.yds)} yds · ${p.ptd} pTD · ${f1(p.rush)} rush yds`
+      : p.pos === 'RB' ? `${f1(p.car)} car · ${f1(p.rush)} yds · ${f1(p.rec)} rec · ${p.td} TD`
+        : `${f1(p.tgt)} tgt · ${f1(p.rec)} rec · ${f1(p.recy)} yds · ${p.td} TD`;
+    return `<div class="out-line"><b>${p.st}</b><span class="oname">${p.pos} ${esc(p.n)}</span>${p.inj ? `<span class="oinj">${esc(p.inj)}</span>` : ''}
+      <span class="ostat">per game: ${stats} · ${p.g} GP · last played wk ${p.lw}</span></div>`;
+  }
+  stats = sport === 'NBA'
+    ? `${f1(p.min)} min · ${f1(p.pts)} pts · ${f1(p.reb)} reb · ${f1(p.ast)} ast · ${f1(p.tpm)} 3pm`
+    : `${p.toi} toi · ${f1(p.pts)} pts · ${f1(p.gpg)} G · ${f1(p.sog)} sog`;
+  const st = {'Out': 'OUT', 'Injured Reserve': 'IR', 'Suspension': 'SUSP'}[p.st] || p.st;
+  return `<div class="out-line"><b>${esc(st)}</b><span class="oname">${ptxt(p.pos)} ${esc(p.n)}</span>${p.inj ? `<span class="oinj">${esc(p.inj)}</span>` : ''}
+    <span class="ostat">per game: ${stats} · ${p.g} GP · last played ${mdy(p.lastp)}</span></div>`;
+}
+
+function dvpBlock(dfn, D) {
+  const cfg = CFG[sport];
+  return `<div class="dvp${cfg.wide ? ' wide' : ''}">` + cfg.pos.map(pos => {
+    const ms = Object.keys(cfg.lbl[pos]), R = ranksFor(D, dfn, pos);
+    return `<div class="dv"><span class="dv-pos">${ptxt(pos)}</span>` +
+      ms.map(m => `<span class="dv-m">${cfg.lbl[pos][m]}${rk(R[m])}</span>`).join('') + '</div>';
+  }).join('') + '</div>';
+}
+
+function nbaList(ps, dfn, D) {
+  const st = ps.filter(p => p.ps), bn = ps.filter(p => !p.ps);
+  return `<div class="grp-h first">PROJECTED STARTING 5</div>${st.map(p => playerCard(p, dfn, D)).join('')}` +
+    (bn.length ? `<div class="grp-h">BENCH</div>${bn.map(p => playerCard(p, dfn, D)).join('')}` : '');
+}
+
+function section(off, dfn, D) {
+  const outs = (D.outs && D.outs[off]) || [], ps = (D.players && D.players[off]) || [];
+  return `<div class="sec"><div class="sec-h">${off} ${CFG[sport].who} <span class="vs">vs</span> ${dfn} DEFENSE</div>
+    ${dvpBlock(dfn, D)}${sport === 'NBA' ? nbaList(ps, dfn, D) : ps.map(p => playerCard(p, dfn, D)).join('')}
+    ${outs.length ? `<div class="out-h">OUT / INJURED · ${outs.length}</div>${outs.map(outLine).join('')}` : ''}</div>`;
+}
+
+function fbLine(g) {
+  const sf = v => v ? `${v[0]}/${v[1]}` : '–';
+  if (sport === 'NBA' && g.fbx) {
+    const s = side => `${g[side]}: scores first <b>${sf(g.fbx[side].sf)}</b> · wins tip <b>${sf(g.fbx[side].tip)}</b>`;
+    return `<div class="fbline">1ST BASKET · ${s('away')} &nbsp;|&nbsp; ${s('home')}</div>`;
+  }
+  if (sport === 'NHL' && g.fgx) {
+    const s = side => `${g[side]}: scores first <b>${sf(g.fgx[side].sf)}</b> · allows first <b>${sf(g.fgx[side].cf)}</b>`;
+    return `<div class="fbline">1ST GOAL · ${s('away')} &nbsp;|&nbsp; ${s('home')}</div>`;
+  }
+  return '';
+}
+
+function gameCard(g, D) {
+  const open = openGames.has(g.id);
+  const prior = g.prior.length ? `played ${g.prior.length}x` : '1st meeting';
+  const state = g.state && g.state !== 'pre' ? `<span class="badge ${g.state === 'in' ? 'live' : 'final'}">${g.state === 'in' ? 'LIVE' : 'FINAL'}</span>` : '';
+  return `<div class="gcard${open ? ' open' : ''}">
+    <button class="gtop" data-act="tog" data-gid="${g.id}">
+      <div class="gtop-row">
+        <div><div class="tabbr">${g.away}</div><div class="trec">${g.arec}</div></div>
+        <div class="gcenter"><div class="gday">${dayLabel(g.day)}</div><div class="gtime">${fmtTime(g.time)}</div>
+          <div class="gml">${ml(g.aml)} / ${ml(g.hml)}</div></div>
+        <div><div class="tabbr r">${g.home}</div><div class="trec r">${g.hrec}</div></div>
+      </div>
+      <div class="gmeta"><span class="badge">O/U ${g.total || 'n/a'}</span>
+        ${g.div ? '<span class="badge div">DIV</span>' : ''}${state}
+        <span class="badge meet" title="${esc(g.prior.join('; '))}">${prior}</span>
+        <span class="earr">▼</span></div>
+    </button>
+    <div class="panel">${fbLine(g)}${section(g.away, g.home, D)}${section(g.home, g.away, D)}</div></div>`;
+}
+
+function looksView(D) {
+  const secs = D.looks || [];
+  const gm = {}; D.games.forEach(g => gm[g.id] = g);
+  if (!secs.length) return empty('No looks yet', 'Looks could not be built for this sport in this run.');
+  return secs.map(s => `<div class="lk"><div class="lk-h"><div class="lk-t">${esc(s.title)}</div><div class="lk-s">${esc(s.sub)}</div></div>` +
+    (s.rows.length ? s.rows.map((r, i) => {
+      const id = `L|${sport}|${s.k}|${r.id}`, open = openPl.has(id), g = gm[r.gid];
+      return `<button class="lk-r" data-act="pl" data-pid="${esc(id)}"><div class="lk-top"><span class="lk-n">${i + 1}</span>
+        <span class="pos ${r.pos}">${ptxt(r.pos)}</span><span class="lk-name">${esc(r.n)}</span><span class="lk-hl">${esc(r.hl)}</span></div>
+        <div class="lk-g">${r.team} vs ${r.opp}${g ? ' · ' + dayLabel(g.day) + ' ' + fmtTime(g.time) : ''} · ${open ? '▲ hide why' : '▼ why'}</div>
+        ${open ? `<div class="lk-why">${r.why.map(w => `<div>${esc(w)}</div>`).join('')}</div>` : ''}</button>`;
+    }).join('') : `<div class="lk-e">${esc(s.empty)}</div>`) + '</div>').join('') +
+    `<div class="note">${LOOKNOTE[sport]}</div>`;
+}
+const LOOKNOTE = {
+  NFL: 'Looks are rankings, not odds. Each pick is scored on the factors listed under its title, ranked against the other players on this week\'s slate. "Over average" = vs the player\'s own season average; compare to the book\'s line yourself. Tap a row for the numbers.',
+  NBA: 'Looks are rankings, not odds. "Over average" = last-5 average vs the player\'s own season average, not a sportsbook line. Triple-doubles count points/rebounds/assists only. Tap a row for the numbers.',
+  NHL: 'Looks are rankings, not odds. "Over average" = last-5 average vs the player\'s own season average, not a sportsbook line. Tap a row for the numbers.'
+};
+
+function empty(title, msg) { return `<div class="empty"><b>${title}</b>${msg}</div>`; }
+
+function renderChrome() {
+  document.getElementById('sportTabs').innerHTML = SPORTS.map(s =>
+    `<button class="tab${s === sport ? ' on' : ''}" data-act="sport" data-v="${s}">${s}${DATA[s] ? '' : '<span class="tbadge">–</span>'}</button>`).join('');
+  const D = DATA[sport];
+  const wcount = D ? [...watch].filter(k => k.startsWith(sport + ':')).length : 0;
+  document.getElementById('pageTabs').innerHTML = D ? PAGES.map(p =>
+    `<button class="tab${p === page ? ' on' : ''}" data-act="page" data-v="${p}">${p}${p === 'Watchlist' && wcount ? `<span class="tbadge">${wcount}</span>` : ''}</button>`).join('') : '';
+  const fl = document.getElementById('filters');
+  const days = D ? [...new Set(D.games.map(g => g.day))] : [];
+  if (D && page === 'Games' && days.length > 1) {
+    fl.style.display = 'flex';
+    fl.innerHTML = ['ALL', ...days].map(d =>
+      `<button class="fchip${d === dayF ? ' on' : ''}" data-act="day" data-v="${d}">${d === 'ALL' ? 'ALL' : dayLabel(d)}</button>`).join('');
+  } else { fl.style.display = 'none'; fl.innerHTML = ''; }
+  const built = new Date(BUILT_AT), ageH = (Date.now() - built) / 36e5;
+  document.getElementById('live').classList.toggle('stale', ageH > 4);
+  document.getElementById('appDate').textContent = D
+    ? `${sport} ${D.season} · ${sport === 'NFL' ? 'WEEK ' + D.week : D.week.toUpperCase()}` : sport;
+  document.getElementById('hdrRight').innerHTML = isNaN(built) ? '' :
+    `updated<br>${built.toLocaleString('en-US', {weekday: 'short', hour: 'numeric', minute: '2-digit'})}<br><a href="${location.pathname.includes('/history/') ? './' : 'history/'}" style="color:var(--cyan);text-decoration:none">history ›</a>`;
+}
+
+const NOTES = {
+  NFL: D => `Stats through week ${D.through}. Ranks are per game allowed, out of 32. RZ% = share of team red-zone plays. Tap a player for his last 5 team games. Blue = expected to play but missed the team's latest game. Red = ruled Out/Doubtful or on IR (major players only). Q = questionable, DNP = did not practice. ${D.injuries ? '' : 'Injury report not available in this build.'}`,
+  NBA: D => `Games through ${D.through}. Main numbers are the LAST 5 games played; "szn" is the season average. Ranks = what the opponent allows per game to that position group (G/F/C), out of ${D.n}; 30 = worst defense (target). NEW STARTER = started the last 3 after rarely starting. MIN + = minutes up vs season. Projected starters = most starts in the team's last 5 games, minus anyone listed Out (not the confirmed lineup). Blue = missed the team's latest game. Red = Out (rotation players only). ${D.injuries ? '' : 'Injury report not available in this build.'}`,
+  NHL: D => `Games through ${D.through}. Main numbers are the LAST 5 games played; "szn" is the season average. Ranks = what the opponent allows per game to that position group (C / LW / RW / D), out of ${D.n}; 32 = worst defense (target). Players are listed by last-5 ice time. TOI + = ice time up vs season (line/PP promotion). Blue = missed the team's latest game. Red = Out/IR/Suspended (top-10 scorers). ${D.injuries ? '' : 'Injury report not available in this build.'}`
+};
+
+function renderView() {
+  const v = document.getElementById('view'), D = DATA[sport];
+  if (!D) {
+    v.innerHTML = empty(sport + ' — no data loaded', sport === 'NFL'
+      ? 'The NFL build found no upcoming games (offseason, or the data fetch failed).'
+      : 'No games today for this sport, or its data fetch failed. Re-run the build to retry.');
+    return;
+  }
+  RN = D.n || 32;
+  if (page === 'Games') {
+    const games = D.games.filter(g => dayF === 'ALL' || g.day === dayF);
+    v.innerHTML = `<div class="legend">DEF RANK vs POSITION: ${rk(1)} best D · ${rk(Math.round(RN / 2))} · ${rk(RN)} worst D (target)</div>
+      <div class="games">${games.map(g => gameCard(g, D)).join('')}</div>
+      <div class="note">${NOTES[sport](D)}</div>`;
+  } else if (page === 'Looks') {
+    v.innerHTML = looksView(D);
+  } else {
+    const rows = [];
+    D.games.forEach(g => [[g.away, g.home], [g.home, g.away]].forEach(([off, dfn]) => {
+      const ps = ((D.players && D.players[off]) || []).filter(p => watch.has(key(p)));
+      if (ps.length) rows.push(`<div class="wl-game">${off} vs ${dfn} · ${dayLabel(g.day)} ${fmtTime(g.time)}</div><div style="padding:0 6px">${ps.map(p => playerCard(p, dfn, D)).join('')}</div>`);
+    }));
+    v.innerHTML = rows.length ? rows.join('') : empty('Watchlist empty', 'Tap the ☆ on any player card to add them here. Stars are saved on this device.');
+  }
+}
+
+function render() { renderChrome(); renderView(); }
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-act]');
+  if (!t) return;
+  const a = t.dataset.act;
+  if (a === 'sport') { sport = t.dataset.v; page = 'Games'; dayF = 'ALL'; }
+  else if (a === 'page') { page = t.dataset.v; }
+  else if (a === 'day') { dayF = t.dataset.v; }
+  else if (a === 'tog') { const id = t.dataset.gid; openGames.has(id) ? openGames.delete(id) : openGames.add(id); }
+  else if (a === 'pl') { const id = t.dataset.pid; openPl.has(id) ? openPl.delete(id) : openPl.add(id); }
+  else if (a === 'star') {
+    e.stopPropagation();
+    const id = t.dataset.pid; watch.has(id) ? watch.delete(id) : watch.add(id); saveWatch();
+  }
+  const y = window.scrollY;
+  render();
+  window.scrollTo(0, y);
+});
+render();
+</script>
+</body>
+</html>
