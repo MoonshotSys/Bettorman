@@ -315,8 +315,11 @@ def aggregate(slate, finals, boxes, today, firsts=None):
         # projected starting five: most starts in the team's last 5 games (Out players are
         # already excluded), then started last game, then season start rate, then minutes
         def start_key(b):
-            rows = b["l5r"]
-            return (sum(r.get("st", 0) for r in rows), rows[-1].get("st", 0) if rows else 0,
+            # rate among games he actually played in the last 5 (a player just back from
+            # injury isn't penalized for the games he missed), then started-last-game
+            rows = [r for r in b["l5r"] if not r.get("x")]
+            rate = sum(r.get("st", 0) for r in rows) / len(rows) if rows else 0
+            return (round(rate, 2), rows[-1].get("st", 0) if rows else 0,
                     b["starts"] / max(b["g"], 1), b["l5"]["min"])
         pool = [b for b in blobs if b["l5"]["min"] >= 10]
         pool.sort(key=start_key, reverse=True)
