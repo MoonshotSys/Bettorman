@@ -40,8 +40,10 @@ def one(g):
     lat, lon, roof = ST.get(home, (None, None, "O"))
     out = {"roof": roof}
     rf = (g.get("roof") or "").lower()
-    if rf in ("dome", "closed"):
+    if rf == "dome":
         out["roof"] = "D"
+    elif roof == "R" and rf in ("closed", "open"):
+        out["cf"] = rf          # confirmed by the schedule feed
     if out["roof"] == "D" or lat is None:
         return out
     try:
@@ -57,6 +59,9 @@ def one(g):
                    pop=hr["precipitation_probability"][i], sky=sky(hr["weather_code"][i] or 0))
     except Exception as exc:
         print(f"weather: {home} failed: {exc}")
+    if out["roof"] == "R" and out.get("t") is not None and "cf" not in out:
+        bad = out["t"] <= 50 or out["t"] >= 92 or out["pop"] >= 40 or out["w"] >= 20
+        out["cf"] = "likely closed" if bad else "likely open"
     return out
 
 

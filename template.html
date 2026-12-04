@@ -249,9 +249,10 @@ try {
   watch = new Set(JSON.parse(localStorage.getItem('bm_watch') || '[]').map(k => String(k).includes(':') ? k : 'NFL:' + k));
 } catch (e) {}
 function wxBadge(g){const x=g.wx; if(!x)return ''; if(x.roof==='D')return '<span class="badge wx">DOME</span>';
-  const rt=x.roof==='R'?' · ROOF?':''; if(x.t==null)return x.roof==='R'?'<span class="badge wx">RETRACTABLE</span>':'';
-  const bad=x.w>=15||x.pop>=50||x.t<=32; const rain=x.pop>=30?` · ${x.pop}% ${x.sky==='Snow'?'snow':'precip'}`:'';
-  return `<span class="badge wx${bad?' bad':''}">${x.t}° · ${x.w} mph${rain}${rt}</span>`;}
+  const cf=x.cf?` · ROOF ${x.cf.toUpperCase()}`:''; if(x.t==null)return x.roof==='R'?`<span class="badge wx">RETRACTABLE${cf}</span>`:'';
+  const closed=x.cf&&x.cf.indexOf('closed')>=0; const bad=!closed&&(x.w>=15||x.pop>=50||x.t<=32);
+  const rain=x.pop>=30?` · ${x.pop}% ${x.sky==='Snow'?'snow':'precip'}`:'';
+  return `<span class="badge wx${bad?' bad':''}">${x.t}° · ${x.w} mph${rain}${cf}</span>`;}
 function saveWatch() { try { localStorage.setItem('bm_watch', JSON.stringify([...watch])); } catch (e) {} }
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
