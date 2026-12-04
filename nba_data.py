@@ -319,8 +319,11 @@ def aggregate(slate, finals, boxes, today, firsts=None):
             # injury isn't penalized for the games he missed), then started-last-game
             rows = [r for r in b["l5r"] if not r.get("x")]
             rate = sum(r.get("st", 0) for r in rows) / len(rows) if rows else 0
-            return (round(rate, 2), rows[-1].get("st", 0) if rows else 0,
-                    b["starts"] / max(b["g"], 1), b["l5"]["min"])
+            season = b["starts"] / max(b["g"], 1)
+            # blend recent and season start rates so a rested regular (or a one-game spot
+            # starter) isn't over- or under-rated
+            return (round(0.6 * rate + 0.4 * season, 2), rows[-1].get("st", 0) if rows else 0,
+                    season, b["l5"]["min"])
         pool = [b for b in blobs if b["l5"]["min"] >= 10]
         pool.sort(key=start_key, reverse=True)
         starters = pool[:5]
