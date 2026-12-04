@@ -113,6 +113,7 @@ button{font-family:inherit;color:inherit}
 .l5r.avg{font-weight:700;color:var(--amber);border-bottom:none;border-top:1px solid var(--border2);margin-top:2px}
 .l5r.dnp{display:block;text-align:left;color:var(--text3)}
 .l5w{text-align:left;color:var(--text2);white-space:nowrap}
+.l5w em.res{font-size:8px;color:var(--text3);background:none;border:none;padding:0;margin-left:5px}
 .l5w em{font-style:normal;font-size:6px;color:var(--amber);background:var(--amber-bg);border:1px solid var(--amber-dim);border-radius:3px;padding:0 3px;margin-left:3px}
 .l5x{margin-left:8px;color:var(--red);font-size:9px}
 .l5n{font-family:var(--mono);font-size:8px;color:var(--text3);margin-bottom:3px}
@@ -138,6 +139,17 @@ button{font-family:inherit;color:inherit}
 .c i{font-style:normal;font-size:7px;color:var(--text3);text-transform:uppercase;letter-spacing:.04em;font-family:var(--mono)}
 .c .rk{font-size:9px;min-width:18px;padding:0 3px}
 .c.hl b{color:var(--amber)}
+.l5c{font-family:var(--mono);font-size:9px;font-weight:700;margin-top:1px}
+.l5c.up{color:var(--green)}.l5c.dn{color:var(--amber)}.l5c.eq{color:var(--text3)}
+.pl.nhl{padding:6px 8px}
+.pl.nhl .pl-top{margin-bottom:3px}
+.pl.nhl .pl-name{font-size:12px}
+.pl.nhl .pos{padding:1px 4px}
+.pl.nhl .pl-stats{gap:2px 1px}
+.pl.nhl .c b{font-size:11px}
+.pl.nhl .pl-more{padding-top:2px;font-size:8px}
+.xtra{font-family:var(--mono);font-size:9px;color:var(--text3);margin:2px 0 6px;line-height:1.7}
+.xtra b{color:var(--text)}
 
 
 .pos.G{background:var(--cyan-bg);color:var(--cyan);border-color:var(--cyan-dim)}
@@ -176,6 +188,16 @@ button{font-family:inherit;color:inherit}
 .lk-g{font-family:var(--mono);font-size:9px;color:var(--text3);margin:3px 0 0 19px}
 .lk-why{margin:6px 0 0 19px;padding:6px 8px;background:var(--bg3);border-radius:var(--r-sm);font-size:10px;color:var(--text2);line-height:1.5}
 .lk-why div+div{margin-top:3px}
+.st-g{border-bottom:1px solid var(--bg4)}
+.st-g:last-child{border-bottom:none}
+.st-out{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;background:var(--red-bg);color:var(--red);padding:7px 10px;font-family:var(--mono);font-size:10px;border-bottom:1px solid var(--red-dim)}
+.st-out b{font-size:9px;border:1px solid var(--red-dim);border-radius:3px;padding:0 4px}
+.st-out .oname{font-weight:700;font-size:11px}
+.st-out .oi{opacity:.75}
+.st-out .og{width:100%;color:#fca5a5;font-size:9px}
+.tg{font-family:var(--mono);font-size:8px;font-weight:700;padding:1px 4px;border-radius:3px;border:1px solid}
+.tg.UP{color:var(--green);border-color:var(--green-dim);background:var(--green-bg)}
+.tg.NEXT{color:var(--text3);border-color:var(--border2)}
 .lk-e{padding:12px 10px;font-size:10px;color:var(--text3);font-family:var(--mono)}
 .note{font-size:10px;color:var(--text3);padding:8px 12px;font-family:var(--mono);line-height:1.5}
 </style>
@@ -247,6 +269,18 @@ function ml(x) { return x === '' || x == null ? 'n/a' : (Number(x) > 0 ? '+' : '
 function mdy(s) { return s ? `${Number(s.slice(0, 2))}/${Number(s.slice(3, 5))}` : ''; }
 const key = p => sport + ':' + p.id;
 
+/* ---------- earlier meetings with tonight's opponent ---------- */
+function vsPanel(p, H, cols) {
+  const v = p.vs || [];
+  if (!v.length) return '';
+  const lab = r => (sport === 'NFL' ? `W${r.w}` : r.d) + (r.r ? `<em class="res">${esc(r.r)}</em>` : '');
+  return `<div class="l5n" style="margin-top:10px">VS ${esc(v[0].o)} EARLIER THIS SEASON · ${v.length} MEETING${v.length > 1 ? 'S' : ''}</div>
+    <div class="l5r h" style="${cols}"><span class="l5w">GAME</span>${H.map(h => `<span>${h}</span>`).join('')}</div>` +
+    v.map(r => r.x
+      ? `<div class="l5r dnp"><span class="l5w">${lab(r)}</span><span class="l5x">DNP</span></div>`
+      : `<div class="l5r" style="${cols}"><span class="l5w">${lab(r)}</span>${r.s.map(x => `<span>${x}</span>`).join('')}</div>`).join('');
+}
+
 /* ---------- last-5 panel ---------- */
 function l5Extra(p) {
   if (sport === 'NBA') return `<div class="l5x2">1ST BASKET OF GAME: <b>${p.fb || 0}</b> · TRIPLE-DOUBLES (P/R/A): <b>${p.td3 || 0}</b> season, <b>${p.td3_l5 || 0}</b> in L5</div>`;
@@ -270,9 +304,10 @@ function l5Panel(p) {
   const rows = p.l5r.map(r => r.x
     ? `<div class="l5r dnp"><span class="l5w">${dnpLabel(r)}</span><span class="l5x">DNP</span></div>`
     : `<div class="l5r" style="${cols}"><span class="l5w">${label(r)}</span>${r.s.map(v => `<span>${v}</span>`).join('')}</div>`).join('');
-  return `<div class="l5"><div class="l5n">LAST 5 TEAM GAMES · ${played.length} played</div>
+  const xtra = sport === 'NHL' ? `<div class="xtra">GOALS <b>${p.goals}</b> (${p.sh}% sh) · PP GOALS <b>${p.ppg}</b> · 2+G GAMES <b>${p.g2}</b> · HAT TRICKS <b>${p.ht}</b> · GP <b>${p.g}</b></div>` : '';
+  return `<div class="l5">${xtra}<div class="l5n">LAST 5 TEAM GAMES · ${played.length} played</div>
     <div class="l5r h" style="${cols}"><span class="l5w">GAME</span>${H.map(h => `<span>${h}</span>`).join('')}</div>
-    ${rows}<div class="l5r avg" style="${cols}"><span class="l5w">L5 AVG</span>${avg.map(v => `<span>${v}</span>`).join('')}</div>${l5Extra(p)}</div>`;
+    ${rows}<div class="l5r avg" style="${cols}"><span class="l5w">L5 AVG</span>${avg.map(v => `<span>${v}</span>`).join('')}</div>${vsPanel(p, H, cols)}${l5Extra(p)}</div>`;
 }
 
 /* ---------- player cards ---------- */
@@ -289,20 +324,25 @@ function tagsGeneric(p) {
     (p.st === 'Day-To-Day' ? `<span class="tag amber">DTD${p.inj ? ' · ' + esc(p.inj.slice(0, 40)) : ''}</span>` : '');
 }
 
+const fmtToi = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+// season average big, last-5 below: green if last 5 is higher, yellow if lower, gray if equal (at displayed precision)
+function c2(sz, l5, lbl, rank, fmt, tol) {
+  fmt = fmt || f1; tol = tol == null ? 0.05 : tol;
+  const d = l5 - sz, cls = Math.abs(d) < tol ? 'eq' : d > 0 ? 'up' : 'dn';
+  return `<div class="c"><b>${fmt(sz)}</b><i>${lbl}</i>${rank != null ? rk(rank) : ''}<span class="l5c ${cls}">L5 ${fmt(l5)}</span></div>`;
+}
+
 function cellsFor(p, R) {
   if (sport === 'NBA') {
-    const l = p.l5, s = k => 'szn ' + f1(p[k]);
-    return cell(f1(l.min), 'MIN', null, false, s('min')) + cell(f1(l.pts), 'PTS', R.pts, false, s('pts')) +
-      cell(f1(l.tpm), '3PM', R.tpm, false, s('tpm')) + cell(f1(l.reb), 'REB', R.reb, false, s('reb')) +
-      cell(f1(l.ast), 'AST', R.ast, false, s('ast')) + cell(f1(l.pra), 'PRA', R.pra, false, s('pra')) +
+    const l = p.l5;
+    return c2(p.min, l.min, 'MIN') + c2(p.pts, l.pts, 'PTS', R.pts) + c2(p.tpm, l.tpm, '3PM', R.tpm) +
+      c2(p.reb, l.reb, 'REB', R.reb) + c2(p.ast, l.ast, 'AST', R.ast) + c2(p.pra, l.pra, 'PRA', R.pra) +
       cell(p.starts + '/' + p.g, 'STARTS');
   }
   if (sport === 'NHL') {
     const l = p.l5;
-    return cell(l.toi, 'TOI', null, false, 'szn ' + p.toi) + cell(f1(l.sog), 'SOG', R.sog, false, 'szn ' + f1(p.sog)) +
-      cell(f1(l.g), 'G', R.g, false, 'szn ' + f1(p.gpg)) + cell(f1(l.a), 'A', R.a, false, 'szn ' + f1(p.apg)) +
-      cell(f1(l.pts), 'PTS', R.pts, false, 'szn ' + f1(p.pts)) + cell(p.goals, 'GOALS', null, false, p.sh + '% sh') +
-      cell(p.g2, '2+G GAMES') + cell(p.ht, 'HAT TRICKS', null, p.ht > 0) + cell(p.ppg, 'PP GOALS') + cell(p.g, 'GP');
+    return c2(p.toi_s, p.l5s, 'TOI', null, fmtToi, 1) + c2(p.sog, l.sog, 'SOG', R.sog) + c2(p.gpg, l.g, 'G', R.g) +
+      c2(p.apg, l.a, 'A', R.a) + c2(p.pts, l.pts, 'PTS', R.pts);
   }
   if (p.pos === 'QB') {
     return cell(f1(p.att), 'ATT/g') + cell(f1(p.yds), 'YDS/g', R.pass) + cell(p.ptd, 'pTD', R.pTD) +
@@ -323,7 +363,7 @@ function playerCard(p, dfn, D) {
   const R = ranksFor(D, dfn, grp);
   const k = key(p), star = watch.has(k), open = openPl.has(k);
   const tags = sport === 'NFL' ? tagsNFL(p) : tagsGeneric(p);
-  return `<div class="pl${p.back ? ' back' : ''}">
+  return `<div class="pl${p.back ? ' back' : ''}${sport === 'NHL' ? ' nhl' : ''}">
     <div class="pl-hit" data-act="pl" data-pid="${esc(k)}">
     <div class="pl-top"><span class="pos ${sport === 'NHL' ? p.pg : p.pos}">${ptxt(p.pos)}</span><span class="pl-name${p.back ? ' back' : ''}">${esc(p.n)}</span>
     <button class="star${star ? ' on' : ''}" data-act="star" data-pid="${esc(k)}" aria-label="star player">${star ? '★' : '☆'}</button></div>
@@ -405,11 +445,28 @@ function gameCard(g, D) {
     <div class="panel">${fbLine(g)}${section(g.away, g.home, D)}${section(g.home, g.away, D)}</div></div>`;
 }
 
+function stepCard(s, gm, D) {
+  const stl = {'Out': 'OUT', 'Injured Reserve': 'IR', 'Suspension': 'SUSP', 'OUT': 'OUT', 'DOUBT': 'DOUBT', 'IR': 'IR'};
+  return `<div class="lk"><div class="lk-h"><div class="lk-t">${esc(s.title)}</div><div class="lk-s">${esc(s.sub)}</div></div>` +
+    (s.groups.length ? s.groups.map(gr => {
+      const g = gm[gr.gid], o = gr.out;
+      return `<div class="st-g"><div class="st-out"><b>${esc(stl[o.st] || o.st || 'OUT')}</b><span class="oname">${ptxt(o.pos)} ${esc(o.n)}</span>${o.inj ? `<span class="oi">${esc(o.inj)}</span>` : ''}
+        <span class="og">${gr.team} vs ${gr.opp}${g ? ' · ' + dayLabel(g.day) + ' ' + fmtTime(g.time) : ''} · ${o.missed === 0 ? 'out for this game' : 'missed ' + o.missed + ' game' + (o.missed > 1 ? 's' : '')}</span></div>` +
+        gr.cands.map(r => {
+          const id = `L|${sport}|step|${gr.team}|${o.n}|${r.id}`, open = openPl.has(id);
+          return `<button class="lk-r" data-act="pl" data-pid="${esc(id)}"><div class="lk-top"><span class="tg ${r.tag}">${r.tag}</span>
+            <span class="pos ${r.pos}">${ptxt(r.pos)}</span><span class="lk-name">${esc(r.n)}</span><span class="lk-hl">${esc(r.hl)}</span></div>
+            <div class="lk-g">${open ? '▲ hide why' : '▼ why'}</div>
+            ${open ? `<div class="lk-why">${r.why.map(w => `<div>${esc(w)}</div>`).join('')}</div>` : ''}</button>`;
+        }).join('') + '</div>';
+    }).join('') : `<div class="lk-e">${esc(s.empty)}</div>`) + '</div>';
+}
+
 function looksView(D) {
   const secs = D.looks || [];
   const gm = {}; D.games.forEach(g => gm[g.id] = g);
   if (!secs.length) return empty('No looks yet', 'Looks could not be built for this sport in this run.');
-  return secs.map(s => `<div class="lk"><div class="lk-h"><div class="lk-t">${esc(s.title)}</div><div class="lk-s">${esc(s.sub)}</div></div>` +
+  return secs.map(s => s.k === 'step' ? stepCard(s, gm, D) : `<div class="lk"><div class="lk-h"><div class="lk-t">${esc(s.title)}</div><div class="lk-s">${esc(s.sub)}</div></div>` +
     (s.rows.length ? s.rows.map((r, i) => {
       const id = `L|${sport}|${s.k}|${r.id}`, open = openPl.has(id), g = gm[r.gid];
       return `<button class="lk-r" data-act="pl" data-pid="${esc(id)}"><div class="lk-top"><span class="lk-n">${i + 1}</span>
@@ -451,8 +508,8 @@ function renderChrome() {
 
 const NOTES = {
   NFL: D => `Stats through week ${D.through}. Ranks are per game allowed, out of 32. RZ% = share of team red-zone plays. Tap a player for his last 5 team games. Blue = expected to play but missed the team's latest game. Red = ruled Out/Doubtful or on IR (major players only). Q = questionable, DNP = did not practice. ${D.injuries ? '' : 'Injury report not available in this build.'}`,
-  NBA: D => `Games through ${D.through}. Main numbers are the LAST 5 games played; "szn" is the season average. Ranks = what the opponent allows per game to that position group (G/F/C), out of ${D.n}; 30 = worst defense (target). NEW STARTER = started the last 3 after rarely starting. MIN + = minutes up vs season. Projected starters = most starts in the team's last 5 games, minus anyone listed Out (not the confirmed lineup). Blue = missed the team's latest game. Red = Out (rotation players only). ${D.injuries ? '' : 'Injury report not available in this build.'}`,
-  NHL: D => `Games through ${D.through}. Main numbers are the LAST 5 games played; "szn" is the season average. Ranks = what the opponent allows per game to that position group (C / LW / RW / D), out of ${D.n}; 32 = worst defense (target). Players are listed by last-5 ice time. TOI + = ice time up vs season (line/PP promotion). Blue = missed the team's latest game. Red = Out/IR/Suspended (top-10 scorers). ${D.injuries ? '' : 'Injury report not available in this build.'}`
+  NBA: D => `Games through ${D.through}. Big numbers are season averages; the small line under each is the last 5 games played (green = higher than season, yellow = lower). Ranks = what the opponent allows per game to that position group (G/F/C), out of ${D.n}; 30 = worst defense (target). NEW STARTER = started the last 3 after rarely starting. MIN + = minutes up vs season. Projected starters = most starts in the team's last 5 games, minus anyone listed Out (not the confirmed lineup). Blue = missed the team's latest game. Red = Out (rotation players only). ${D.injuries ? '' : 'Injury report not available in this build.'}`,
+  NHL: D => `Games through ${D.through}. Big numbers are season averages; the small line under each is the last 5 games played (green = higher than season, yellow = lower). Ranks = what the opponent allows per game to that position group (C / LW / RW / D), out of ${D.n}; 32 = worst defense (target). Players are listed by last-5 ice time. TOI + = ice time up vs season (line/PP promotion). Blue = missed the team's latest game. Red = Out/IR/Suspended (top-10 scorers). ${D.injuries ? '' : 'Injury report not available in this build.'}`
 };
 
 function renderView() {

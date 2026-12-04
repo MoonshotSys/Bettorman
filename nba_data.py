@@ -282,6 +282,11 @@ def aggregate(slate, finals, boxes, today, firsts=None):
         if f.get("tip"):
             ttip[f["tip"]] = ttip.get(f["tip"], 0) + 1
 
+    by_id = {e["id"]: e for e in finals}
+    opp_of = {}
+    for e in slate:
+        opp_of[e["home"]], opp_of[e["away"]] = e["away"], e["home"]
+
     inj = load_injuries(name_to_ab)
     slate.sort(key=lambda e: e["utc"])
     slate_teams = sorted({t for e in slate for t in (e["home"], e["away"])})
@@ -300,6 +305,9 @@ def aggregate(slate, finals, boxes, today, firsts=None):
             status, note, _ = inj.get(p["id"], ("", "", None))
             blob = player_blob(p, tg, last5, played, season_min, status, note, last_eid)
             blob["fb"] = fb_count.get(p["id"], 0)
+            blob["vs"] = vs_rows(p, tg, opp_of.get(t), by_id, t)
+            idx = [i for i, (_, _, eid) in enumerate(tg) if eid in p["log"]]
+            blob["missed"] = len(tg) - 1 - idx[-1] if idx else 99      # team games since he last played
             if status == "Out" and season_min >= MAJOR_MIN:
                 outs.append(blob)
             elif blob["l5n"] > 0:
@@ -343,6 +351,31 @@ def aggregate(slate, finals, boxes, today, firsts=None):
         "games": games, "ranks": {t: ranks[t] for t in slate_teams if t in ranks},
         "players": out_players, "outs": out_outs,
     }
+
+
+def result_text(e, team):
+    """'W 112-104' from the given team's side; '' if the score is missing."""
+    try:
+        us, them = (int(e["hscore"]), int(e["ascore"])) if team == e["home"] else (int(e["ascore"]), int(e["hscore"]))
+    except (TypeError, ValueError):
+        return ""
+    return f"{'W' if us > them else 'L'} {us}-{them}"
+
+
+def vs_rows(p, tg, opp, by_id, team):
+    """This player's line in each earlier meeting of his team with tonight's opponent (most recent 4)."""
+    out = []
+    for d, o, eid in tg:
+        if o != opp:
+            continue
+        r = p["log"].get(eid)
+        base = {"d": mdy(d), "o": o, "r": result_text(by_id[eid], team)}
+        if not r:
+            out.append(dict(base, x=1))
+        else:
+            out.append(dict(base, st=r["st"], s=[round(r["min"]), r["pts"], r["tpm"], r["reb"], r["ast"],
+                                                 r["pts"] + r["reb"] + r["ast"]]))
+    return out[-4:]
 
 
 def player_blob(p, tg, last5, played, season_min, status, note, last_eid):

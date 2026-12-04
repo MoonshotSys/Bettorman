@@ -344,5 +344,93 @@ def nfl(D):
     return secs
 
 
+# ------------------------------------------------------------------ stepping up
+def secs(s):
+    try:
+        m, sec = str(s).split(":")
+        return int(m) * 60 + int(sec)
+    except ValueError:
+        return None
+
+
+def _avg(xs):
+    xs = [x for x in xs if x is not None]
+    return sum(xs) / len(xs) if xs else None
+
+
+STEP = {
+    # sport: (max games missed, usage fn(blob), usage-row fn(row), min gain to count as "stepping up", label, fmt)
+    "NBA": (4, lambda p: p["min"], lambda r: r["s"][0], 2.0, "min", lambda v: f"{v:.1f}"),
+    "NHL": (4, lambda p: p["toi_s"], lambda r: secs(r["s"][0]), 60, "TOI",
+            lambda v: f"{int(v // 60)}:{int(round(v % 60)):02d}"),
+    "NFL": (2, lambda p: (p["att"] if p["pos"] == "QB" else p["car"] + p["rec"] if p["pos"] == "RB" else p["tgt"]),
+            lambda r: None, 0, "", f1),
+}
+
+
+def nfl_row_usage(p, r):
+    s = r["s"]
+    return s[0] if p["pos"] in ("QB", "WR", "TE") else s[0] + s[2]      # att / targets / carries + catches
+
+
+def unit(p):
+    return "attempts" if p["pos"] == "QB" else "touches" if p["pos"] == "RB" else "targets"
+
+
+def stepup(D, sport):
+    maxmiss, usage, rowuse, gain, lbl, fmt = STEP[sport]
+    tm = team_map(D)
+    cls = (lambda p: "D" if p["pos"] == "D" else "F") if sport == "NHL" else (lambda p: p["pos"])
+    groups = []
+    for t, outs in (D.get("outs") or {}).items():
+        if t not in tm:
+            continue
+        opp, g = tm[t]
+        mates = (D.get("players") or {}).get(t, [])
+        for o in outs:
+            miss = o.get("missed")
+            if miss is None or miss > maxmiss:
+                continue
+            o_use = usage(o)
+            ups, nexts = [], []
+            for p in mates:
+                base = usage(p)
+                rows = [r for r in (p.get("l5r") or [])[-miss:] if not r.get("x")] if miss > 0 else []
+                same = sport == "NBA" or cls(p) == cls(o)       # NFL/NHL: the role is taken by the same kind of player
+                if rows and same:
+                    vals = [nfl_row_usage(p, r) if sport == "NFL" else rowuse(r) for r in rows]
+                    now = _avg(vals)
+                    d = (now - base) if now is not None else None
+                    need = max(1.5, 0.2 * base) if sport == "NFL" else gain
+                    if d is not None and d >= need:
+                        why = [f"Last {len(rows)} game{'s' if len(rows) != 1 else ''} without {o['n']}: "
+                               + (f"{fmt(now)} {lbl} vs {fmt(base)} season (+{fmt(d)})" if sport != "NFL"
+                                  else f"{f1(now)} {'attempts' if p['pos'] == 'QB' else 'touches' if p['pos'] == 'RB' else 'targets'} per game vs {f1(base)} season")]
+                        ups.append((d / max(base, 1), p, why, f"{fmt(now)} {lbl}".strip() if sport != "NFL" else f"{f1(now)}/g vs {f1(base)}"))
+                        continue
+                if cls(p) == cls(o) and base < o_use:
+                    nexts.append((base, p))
+            ups.sort(key=lambda x: -x[0])
+            nexts.sort(key=lambda x: -x[0])
+            cands = [{"id": p["id"], "n": p["n"], "pos": p["pos"], "tag": "UP", "hl": hl, "why": why} for _, p, why, hl in ups[:3]]
+            for base, p in nexts[: max(0, 3 - len(cands))]:
+                cands.append({"id": p["id"], "n": p["n"], "pos": p["pos"], "tag": "NEXT",
+                              "hl": f"{fmt(base)} {lbl}".strip() if sport != "NFL" else f"{f1(base)}/g",
+                              "why": [f"Next in line at {p['pos']}: {fmt(base)} {lbl or unit(p)}{' per game' if sport == 'NFL' else ''} (the absent {o['n']} averages {fmt(o_use)})"]})
+            if cands:
+                groups.append({"team": t, "opp": opp, "gid": g["id"], "use": o_use,
+                               "out": {"n": o["n"], "pos": o["pos"], "st": o.get("st", ""), "inj": o.get("inj", ""), "missed": miss},
+                               "cands": cands})
+    groups.sort(key=lambda x: -x["use"])
+    for x in groups:
+        x.pop("use")
+    return groups[:8]
+
+
 def make(sport, D):
-    return {"NFL": nfl, "NBA": nba, "NHL": nhl}[sport](D)
+    secs_ = {"NFL": nfl, "NBA": nba, "NHL": nhl}[sport](D)
+    step = {"k": "step", "title": "Stepping up",
+            "sub": ("Major players recently out (" + ("up to 2 games" if sport == "NFL" else "up to 4 games") +
+                    ") and the teammates taking over the role. UP = already playing more since he left; NEXT = next in line."),
+            "groups": stepup(D, sport), "rows": [], "empty": "No major players are recently out for today's teams."}
+    return [step] + secs_

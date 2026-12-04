@@ -208,6 +208,26 @@ def season_label(today):
     return f"{yr}-{(yr + 1) % 100:02d}"
 
 
+def result_text(e, team):
+    try:
+        us, them = (int(e["hscore"]), int(e["ascore"])) if team == e["home"] else (int(e["ascore"]), int(e["hscore"]))
+    except (TypeError, ValueError):
+        return ""
+    return f"{'W' if us > them else 'L'} {us}-{them}"
+
+
+def vs_rows(p, tg, opp, by_id, team):
+    """This player's line in each earlier meeting of his team with tonight's opponent (most recent 4)."""
+    out = []
+    for d, o, gid in tg:
+        if o != opp:
+            continue
+        r = p["log"].get(gid)
+        base = {"d": mdy(d), "o": o, "r": result_text(by_id[gid], team)}
+        out.append(dict(base, x=1) if not r else dict(base, s=[mmss(r["toi"]), r["sog"], r["g"], r["a"], r["p"]]))
+    return out[-4:]
+
+
 def aggregate(slate, finals, boxes, inj, today, firsts=None):
     firsts = firsts or {}
     finals = sorted(finals, key=lambda g: g["utc"])
@@ -257,6 +277,10 @@ def aggregate(slate, finals, boxes, inj, today, firsts=None):
             else:
                 tcf[t] = tcf.get(t, 0) + 1
 
+    by_id = {e["id"]: e for e in finals}
+    opp_of = {}
+    for e in slate:
+        opp_of[e["home"]], opp_of[e["away"]] = e["away"], e["home"]
     slate.sort(key=lambda e: e["utc"])
     slate_teams = sorted({t for e in slate for t in (e["home"], e["away"])})
     out_players, out_outs = {}, {}
@@ -276,6 +300,9 @@ def aggregate(slate, finals, boxes, inj, today, firsts=None):
         for p, played, status, note in skaters:
             blob = player_blob(p, tg, played, status, note, last_gid)
             blob["fg"] = fg_count.get(p["id"], 0)
+            blob["vs"] = vs_rows(p, tg, opp_of.get(t), by_id, t)
+            idx = [i for i, (_, _, gid) in enumerate(tg) if gid in p["log"]]
+            blob["missed"] = len(tg) - 1 - idx[-1] if idx else 99
             if status in ("Out", "Injured Reserve", "Suspension"):
                 if id(p) in major:
                     blob.pop("l5r", None)

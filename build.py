@@ -74,13 +74,14 @@ def status_of(p, inj, roster):
     return "", injury
 
 
-def last5(p, team, team_games):
-    """Team's last five games; DNP rows for games the player missed."""
+def game_rows(p, team, pairs, results=None):
+    """One row per (week, opponent) pair; DNP rows for games the player missed."""
     rows = []
-    for wk, opp in team_games[team][-5:]:
+    for wk, opp in pairs:
         e = p["log"].get(wk)
+        extra = {"r": results.get((wk, team), "")} if results is not None else {}
         if not e or e["team"] != team or (e["att"] + e["car"] + e["tgt"]) == 0:
-            rows.append({"w": wk, "o": opp, "x": 1})
+            rows.append(dict({"w": wk, "o": opp, "x": 1}, **extra))
             continue
         if p["pos"] == "QB":
             s = [e["att"], e["pyds"], e["ptd"], e["ryds"], e["rtd"]]
@@ -88,12 +89,17 @@ def last5(p, team, team_games):
             s = [e["car"], e["ryds"], e["rec"], e["recy"], e["rtd"] + e["rectd"]]
         else:
             s = [e["tgt"], e["rec"], e["recy"], e["rectd"]]
-        rows.append({"w": wk, "o": opp, "s": [int(v) for v in s],
-                     "f": 1 if e["gid"] in p.get("ftd_g", ()) else 0})
+        rows.append(dict({"w": wk, "o": opp, "s": [int(v) for v in s],
+                          "f": 1 if e["gid"] in p.get("ftd_g", ()) else 0}, **extra))
     return rows
 
 
-def player_blob(p, team_rz, team_last, team_games, st, injury):
+def last5(p, team, team_games):
+    """Team's last five games; DNP rows for games the player missed."""
+    return game_rows(p, team, team_games[team][-5:])
+
+
+def player_blob(p, team_rz, team_last, team_games, st, injury, opp=None, results=None):
     rz = team_rz.get(p["team"], {"pass": 0, "rush": 0})
     rz_total = max(rz["pass"] + rz["rush"], 1)
     g = p["g"]
@@ -112,6 +118,7 @@ def player_blob(p, team_rz, team_last, team_games, st, injury):
         "rzs": round(100 * (p["rz_car"] + p["rz_tgt"]) / rz_total),
         "l5r": last5(p, p["team"], team_games),
         "mtd": sum(1 for e in p["log"].values() if e["rtd"] + e["rectd"] >= 2),
+        "vs": game_rows(p, p["team"], [(w, o) for w, o in team_games[p["team"]] if o == opp], results) if opp else [],
     }
 
 
@@ -137,6 +144,16 @@ def nfl_blob(force_week=None):
 
     inj = load_injuries(week)
     roster = load_roster_status()
+    results = {}                                    # (week, team) -> "W 27-20"
+    for g in games:
+        if g["result"] == "":
+            continue
+        hs, as_ = int(float(g["home_score"])), int(float(g["away_score"]))
+        results[(int(g["week"]), g["home_team"])] = f"{'W' if hs > as_ else 'L' if hs < as_ else 'T'} {hs}-{as_}"
+        results[(int(g["week"]), g["away_team"])] = f"{'W' if as_ > hs else 'L' if as_ < hs else 'T'} {as_}-{hs}"
+    opp_of = {}
+    for g in slate:
+        opp_of[g["home_team"]], opp_of[g["away_team"]] = g["away_team"], g["home_team"]
 
     teams = sorted({t for g in slate for t in (g["home_team"], g["away_team"])})
     out_ranks = {t: {pos: {m: ranks[(t, pos, m)] for m in ms} for pos, ms in order.items()} for t in teams}
@@ -162,11 +179,12 @@ def nfl_blob(force_week=None):
             return sorted([p for p in pool if p["pos"] == pos], key=USAGE[pos], reverse=True)[:k]
 
         shown = top("QB", 1) + top("RB", 3) + top("WR", 4) + top("TE", 2)
-        out_players[t] = [player_blob(p, team_rz, last, team_games, *status.get(p["id"], status_of(p, inj, roster)))
-                          for p in shown]
+        out_players[t] = [player_blob(p, team_rz, last, team_games, *status.get(p["id"], status_of(p, inj, roster)),
+                                      opp=opp_of.get(t), results=results) for p in shown]
         out_outs[t] = [player_blob(p, team_rz, last, team_games, *status[p["id"]]) for p in outs]
-        for b in out_outs[t]:
+        for b, p in zip(out_outs[t], outs):
             b.pop("l5r", None)
+            b["missed"] = sum(1 for w in team_weeks[t] if w > p["last_wk"])     # team games since he last played
 
     def implied(g):
         try:

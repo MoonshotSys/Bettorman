@@ -3,6 +3,8 @@ name: build-and-publish
 on:
   schedule:
     - cron: '7,37 14-23,0-5 * * *'
+    # every 15 min around NBA tip-offs (about 6-11 PM Eastern) so confirmed lineups arrive quickly
+    - cron: '*/15 23,0-3 * * *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -54,6 +56,10 @@ jobs:
       - name: Build
         run: python build.py --strict --site site
 
+      - name: Pregame lineup probe (temporary)
+        continue-on-error: true
+        run: python probe_lineups.py
+
       - name: What was built
         run: |
           ls -la site site/history | head -30
@@ -63,16 +69,17 @@ jobs:
         with:
           path: site
 
-      - name: Save today's history page (once, at the end of the day)
+      - name: Save history page and samples
         run: |
-          if [ "$(date +%H)" -ge 23 ]; then
+          git config user.name "bettorman-bot"
+          git config user.email "actions@users.noreply.github.com"
+          if [ "$(date +%H)" -ge 22 ]; then
             mkdir -p history
             cp "site/history/$(date +%F).html" history/
-            git config user.name "bettorman-bot"
-            git config user.email "actions@users.noreply.github.com"
             git add history
-            git diff --cached --quiet || (git commit -m "history $(date +%F)" && git push)
           fi
+          git add samples 2>/dev/null || true
+          git diff --cached --quiet || (git commit -m "auto: $(date '+%F %H:%M')" && git pull --rebase -q && git push)
 
   deploy:
     needs: build
