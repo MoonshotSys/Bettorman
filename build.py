@@ -204,6 +204,11 @@ def nfl_blob(force_week=None):
             "total": g["total_line"], "aml": g["away_moneyline"], "hml": g["home_moneyline"],
             "div": g["div_game"] == "1", "prior": prior, "aimp": aimp, "himp": himp,
         })
+    try:
+        import weather
+        weather.add(slate, out_games)
+    except Exception as exc:
+        print(f"weather skipped: {exc}", file=sys.stderr)
     if bad_teams:
         print(f"warning: no stats for {bad_teams}", file=sys.stderr)
     return {

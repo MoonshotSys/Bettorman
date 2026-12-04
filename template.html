@@ -73,6 +73,8 @@ button{font-family:inherit;color:inherit}
 .gmeta{display:flex;align-items:center;gap:5px;margin-top:7px;flex-wrap:wrap}
 .badge{font-family:var(--mono);font-size:9px;padding:2px 6px;border-radius:var(--r-xs);border:1px solid var(--border2);background:var(--bg4);color:var(--text2)}
 .badge.div{background:var(--purple-bg);border-color:var(--purple-dim);color:var(--purple)}
+.badge.wx{background:var(--blue-bg);border-color:var(--blue-dim);color:var(--blue)}
+.badge.wx.bad{background:var(--amber-bg);border-color:var(--amber-dim);color:var(--amber)}
 .badge.meet{background:var(--cyan-bg);border-color:var(--cyan-dim);color:var(--cyan)}
 .earr{margin-left:auto;font-size:10px;color:var(--text3);transition:transform .2s}
 .gcard.open .earr{transform:rotate(180deg)}
@@ -246,6 +248,10 @@ let watch = new Set();
 try {
   watch = new Set(JSON.parse(localStorage.getItem('bm_watch') || '[]').map(k => String(k).includes(':') ? k : 'NFL:' + k));
 } catch (e) {}
+function wxBadge(g){const x=g.wx; if(!x)return ''; if(x.roof==='D')return '<span class="badge wx">DOME</span>';
+  const rt=x.roof==='R'?' · ROOF?':''; if(x.t==null)return x.roof==='R'?'<span class="badge wx">RETRACTABLE</span>':'';
+  const bad=x.w>=15||x.pop>=50||x.t<=32; const rain=x.pop>=30?` · ${x.pop}% ${x.sky==='Snow'?'snow':'precip'}`:'';
+  return `<span class="badge wx${bad?' bad':''}">${x.t}° · ${x.w} mph${rain}${rt}</span>`;}
 function saveWatch() { try { localStorage.setItem('bm_watch', JSON.stringify([...watch])); } catch (e) {} }
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -438,7 +444,7 @@ function gameCard(g, D) {
         <div><div class="tabbr r">${g.home}</div><div class="trec r">${g.hrec}</div></div>
       </div>
       <div class="gmeta"><span class="badge">O/U ${g.total || 'n/a'}</span>
-        ${g.div ? '<span class="badge div">DIV</span>' : ''}${state}
+        ${g.div ? '<span class="badge div">DIV</span>' : ''}${wxBadge(g)}${state}
         <span class="badge meet" title="${esc(g.prior.join('; '))}">${prior}</span>
         <span class="earr">▼</span></div>
     </button>
