@@ -172,7 +172,9 @@ button{font-family:inherit;color:inherit}
 .wl-game{font-family:var(--mono);font-size:10px;color:var(--text3);padding:10px 10px 0}
 .grp-h{font-family:var(--mono);font-size:9px;letter-spacing:.08em;color:var(--text3);margin:9px 0 0;display:flex;align-items:center;gap:8px}
 .grp-h::after{content:"";flex:1;border-top:1px solid var(--border2)}
-.grp-h.first{margin-top:2px;color:var(--green)}
+.grp-h.first{margin-top:2px}
+.grp-h.first.cf{color:var(--green)}
+.grp-h.first.pj{color:var(--amber)}
 .fbline{font-family:var(--mono);font-size:9px;color:var(--text3);padding:7px 10px;border-bottom:1px solid var(--border);line-height:1.6}
 .fbline b{color:var(--cyan);font-weight:600}
 .l5x2{font-family:var(--mono);font-size:9px;color:var(--text3);margin-top:6px;line-height:1.6}
@@ -372,7 +374,7 @@ function playerCard(p, dfn, D) {
   const tags = sport === 'NFL' ? tagsNFL(p) : tagsGeneric(p);
   return `<div class="pl${p.back ? ' back' : ''}${sport === 'NHL' ? ' nhl' : ''}">
     <div class="pl-hit" data-act="pl" data-pid="${esc(k)}">
-    <div class="pl-top"><span class="pos ${sport === 'NHL' ? p.pg : p.pos}">${ptxt(p.pos)}</span><span class="pl-name${p.back ? ' back' : ''}">${esc(p.n)}</span>
+    <div class="pl-top"><span class="pos ${sport === 'NHL' ? p.pg : p.pos}">${p.slot || ptxt(p.pos)}</span><span class="pl-name${p.back ? ' back' : ''}">${esc(p.n)}</span>
     <button class="star${star ? ' on' : ''}" data-act="star" data-pid="${esc(k)}" aria-label="star player">${star ? '★' : '☆'}</button></div>
     ${tags ? `<div class="tags-row" style="margin:-2px 0 6px">${tags}</div>` : ''}
     <div class="pl-stats">${cellsFor(p, R)}</div>
@@ -408,7 +410,8 @@ function dvpBlock(dfn, D) {
 
 function nbaList(ps, dfn, D) {
   const st = ps.filter(p => p.ps), bn = ps.filter(p => !p.ps);
-  return `<div class="grp-h first">PROJECTED STARTING 5</div>${st.map(p => playerCard(p, dfn, D)).join('')}` +
+  const cf = st.length && st.every(p => p.cf);
+  return `<div class="grp-h first ${cf ? 'cf' : 'pj'}">${cf ? 'CONFIRMED' : 'PROJECTED'} STARTING 5</div>${st.map(p => playerCard(p, dfn, D)).join('')}` +
     (bn.length ? `<div class="grp-h">BENCH</div>${bn.map(p => playerCard(p, dfn, D)).join('')}` : '');
 }
 

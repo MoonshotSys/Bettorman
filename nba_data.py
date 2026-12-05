@@ -4,6 +4,7 @@ import sys
 from datetime import date, datetime, timedelta
 
 import common as C
+import lineups as LU
 
 ESPN = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba"
 POS_ORDER = ["G", "F", "C"]
@@ -221,10 +222,15 @@ def build(today=None):
     boxes = [(e, rows) for e, rows, _ in res]
     firsts = {e["id"]: f for e, _, f in res if f}
     print(f"NBA: first-basket data for {sum(1 for f in firsts.values() if f.get('fb'))}/{len(boxes)} games", file=sys.stderr)
-    return aggregate(slate, finals, boxes, today, firsts)
+    try:
+        confirmed = LU.fetch()
+    except Exception as exc:
+        print(f"lineups skipped: {exc}")
+        confirmed = {}
+    return aggregate(slate, finals, boxes, today, firsts, confirmed)
 
 
-def aggregate(slate, finals, boxes, today, firsts=None):
+def aggregate(slate, finals, boxes, today, firsts=None, confirmed=None):
     firsts = firsts or {}
     name_to_ab = {}
     for e in finals + slate:
@@ -324,13 +330,26 @@ def aggregate(slate, finals, boxes, today, firsts=None):
             # starter) isn't over- or under-rated
             return (round(0.6 * rate + 0.4 * season, 2), rows[-1].get("st", 0) if rows else 0,
                     season, b["l5"]["min"])
-        pool = [b for b in blobs if b["l5"]["min"] >= 10]
+        cf = (confirmed or {}).get(t)
+        cfn = {n: slot for n, slot in cf} if cf else {}
+        pool = [b for b in blobs if b["l5"]["min"] >= 10 or (cfn and LU.nm(b["n"]) in cfn)]
         pool.sort(key=start_key, reverse=True)
         starters = pool[:5]
+        if cfn:
+            hit = [b for b in pool if LU.nm(b["n"]) in cfn]
+            if len(hit) == 5:                      # all five matched -> use the posted lineup
+                starters = hit
+                for b in hit:
+                    b["cf"] = 1
+                    b["slot"] = cfn[LU.nm(b["n"])]
         for b in pool:
             b["ps"] = 1 if any(b is s for s in starters) else 0
-        starters.sort(key=lambda b: b["l5"]["min"], reverse=True)
-        bench = sorted(pool[5:], key=lambda b: b["l5"]["min"], reverse=True)
+        if cfn and all(b.get("cf") for b in starters):
+            order = {"PG": 0, "SG": 1, "SF": 2, "PF": 3, "C": 4, "G": 0, "F": 3}
+            starters.sort(key=lambda b: order.get(b.get("slot"), 5))
+        else:
+            starters.sort(key=lambda b: b["l5"]["min"], reverse=True)
+        bench = sorted([b for b in pool if not any(b is x for x in starters)], key=lambda b: b["l5"]["min"], reverse=True)
         out_players[t] = (starters + bench)[:SHOW]
         outs.sort(key=lambda b: b["min"], reverse=True)
         for b in outs:
