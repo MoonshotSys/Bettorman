@@ -66,6 +66,7 @@ button{font-family:inherit;color:inherit}
 .tdrop .vs{color:var(--text3);font-weight:500;font-size:9px}
 .tdrop .earr{margin-left:auto}
 .tdrop.open .earr{transform:rotate(180deg)}
+.pos.slot{margin-left:-2px;background:var(--green-bg);border-color:var(--green);color:var(--green)}
 .lk-star{margin-left:4px;font-size:16px;line-height:1;color:var(--border2);cursor:pointer;padding:0 2px}
 .lk-star.on{color:var(--amber)}
 .fchip{flex-shrink:0;padding:4px 10px;border-radius:20px;border:1px solid var(--border2);background:var(--bg3);color:var(--text3);font-size:10px;font-family:var(--mono);cursor:pointer;white-space:nowrap}
@@ -410,7 +411,7 @@ function playerCard(p, dfn, D) {
   const tags = sport === 'NFL' ? tagsNFL(p) : tagsGeneric(p);
   return `<div class="pl${p.back ? ' back' : ''}${sport === 'NHL' ? ' nhl' : ''}">
     <div class="pl-hit" data-act="pl" data-pid="${esc(k)}">
-    <div class="pl-top"><span class="pos ${sport === 'NHL' ? p.pg : p.pos}">${p.slot || ptxt(p.pos)}</span><span class="pl-name${p.back ? ' back' : ''}">${esc(p.n)}</span>
+    <div class="pl-top"><span class="pos ${sport === 'NHL' ? p.pg : p.pos}">${ptxt(p.pos)}</span>${p.cf && /^(PG|SG|SF|PF|C)$/.test(p.slot || '') ? `<span class="pos slot">${p.slot}</span>` : ''}<span class="pl-name${p.back ? ' back' : ''}">${esc(p.n)}</span>
     <button class="star${star ? ' on' : ''}" data-act="star" data-pid="${esc(k)}" aria-label="star player">${star ? '★' : '☆'}</button></div>
     ${tags ? `<div class="tags-row" style="margin:-2px 0 6px">${tags}</div>` : ''}
     <div class="pl-stats">${cellsFor(p, R)}</div>

@@ -60,9 +60,8 @@ def fetch_espn(out):
                 continue
             st = [x for x in r.get("entries", []) if x.get("starter")]
             if len(st) == 5:
-                out[tri] = [("id:" + str(x["playerId"]),
-                             espn_pos((x.get("position") or {}).get("$ref", "")) if x.get("position") else "")
-                            for x in st]
+                # ESPN's position is his listed roster position, not tonight's lineup slot, so no slot chip from here
+                out[tri] = [("id:" + str(x["playerId"]), "") for x in st]
 
 
 def fetch():
