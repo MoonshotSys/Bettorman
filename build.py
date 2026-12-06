@@ -52,6 +52,36 @@ def load_injuries(week):
         return {}
 
 
+ESPN_NFL = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/injuries"
+ESPN_MAP = {"out": "Out", "doubtful": "Doubtful", "questionable": "Questionable",
+            "injured reserve": "IR", "reserve/injured": "IR", "physically unable to perform": "IR"}
+ESPN_INJ = {}          # normalized name -> (status, note); fresher than the nflverse weekly file
+
+
+def norm_name(s):
+    import re, unicodedata
+    s = unicodedata.normalize("NFKD", s or "").encode("ascii", "ignore").decode().lower()
+    s = re.sub(r"\b(jr|sr|ii|iii|iv|v)\b\.?", "", s)
+    return re.sub(r"[^a-z]", "", s)
+
+
+def load_espn_injuries():
+    """ESPN's live NFL injury list (game-day Out/Doubtful show up here long before nflverse)."""
+    ESPN_INJ.clear()
+    try:
+        data = C.get_json(ESPN_NFL, retries=2, timeout=20)
+        for t in data.get("injuries", []):
+            for i in t.get("injuries", []):
+                st = ESPN_MAP.get((i.get("status") or "").strip().lower())
+                nm = norm_name((i.get("athlete") or {}).get("displayName", ""))
+                if st and nm:
+                    note = ((i.get("details") or {}).get("type") or i.get("shortComment") or "")[:60]
+                    ESPN_INJ[nm] = (st, note)
+        print(f"ESPN NFL injuries: {len(ESPN_INJ)} players with a status")
+    except Exception as exc:
+        print(f"warning: ESPN NFL injuries unavailable ({exc})", file=sys.stderr)
+
+
 def load_roster_status():
     try:
         path = N.fetch(f"{N.REL}/rosters/roster_{N.season_year()}.csv", f"roster_{N.season_year()}.csv")
@@ -63,6 +93,11 @@ def load_roster_status():
 
 def status_of(p, inj, roster):
     rep, prac, injury = inj.get(p["id"], ("", "", ""))
+    e = ESPN_INJ.get(norm_name(p["name"]))
+    if e:                                   # ESPN is fresher than the weekly file
+        rep, injury = e[0], (e[1] or injury)
+        if rep == "IR":
+            return "IR", injury
     if rep in ("Out", "Doubtful"):
         return ("OUT" if rep == "Out" else "DOUBT"), injury
     if roster.get(p["id"]) == "RES":
@@ -143,6 +178,7 @@ def nfl_blob(force_week=None):
     team_games = {t: sorted(d.items()) for t, d in team_games.items()}
 
     inj = load_injuries(week)
+    load_espn_injuries()
     roster = load_roster_status()
     results = {}                                    # (week, team) -> "W 27-20"
     for g in games:
