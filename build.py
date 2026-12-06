@@ -82,10 +82,25 @@ def load_espn_injuries():
         print(f"warning: ESPN NFL injuries unavailable ({exc})", file=sys.stderr)
 
 
+ROSTER_TEAM = {}
+GONE = {"CUT", "RET", "EXE"}      # released / retired / exempt: not playing for his old team any more
+
+
+def gone(p, roster):
+    """True when the roster file says he was cut/retired, or now belongs to a different team."""
+    if roster.get(p["id"]) in GONE:
+        return True
+    rt = ROSTER_TEAM.get(p["id"])
+    return bool(rt) and rt != p["team"] and roster.get(p["id"]) == "ACT"
+
+
 def load_roster_status():
     try:
         path = N.fetch(f"{N.REL}/rosters/roster_{N.season_year()}.csv", f"roster_{N.season_year()}.csv")
-        return {r["gsis_id"]: r["status"] for r in N.read_csv(path) if r["gsis_id"]}
+        rows = [r for r in N.read_csv(path) if r["gsis_id"]]
+        ROSTER_TEAM.clear()
+        ROSTER_TEAM.update({r["gsis_id"]: r["team"] for r in rows})
+        return {r["gsis_id"]: r["status"] for r in rows}
     except Exception as exc:
         print(f"warning: roster file unavailable ({exc})", file=sys.stderr)
         return {}
@@ -213,7 +228,7 @@ def nfl_blob(force_week=None):
         last = max(team_weeks[t]) if team_weeks.get(t) else 0
         if not last:
             bad_teams.append(t)
-        roster_t = [p for p in players.values() if p["team"] == t and p["g"] >= 3]
+        roster_t = [p for p in players.values() if p["team"] == t and p["g"] >= 3 and not gone(p, roster)]
         # per-game usage rank within position decides who counts as "major"
         major = set()
         for pos, k in MAJOR.items():
@@ -224,7 +239,7 @@ def nfl_blob(force_week=None):
         outs = [p for p in roster_t if p["id"] in major and status[p["id"]][0] in ("OUT", "DOUBT", "IR")]
         out_ids = {p["id"] for p in outs}
         pool = [p for p in players.values() if p["team"] == t and p["g"] > 0
-                and p["last_wk"] >= last - 3 and p["id"] not in out_ids]
+                and p["last_wk"] >= last - 3 and p["id"] not in out_ids and not gone(p, roster)]
 
         def top(pos, k):
             return sorted([p for p in pool if p["pos"] == pos], key=USAGE[pos], reverse=True)[:k]
