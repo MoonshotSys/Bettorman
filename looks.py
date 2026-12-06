@@ -401,7 +401,7 @@ def stepup(D, sport):
             if miss is None or miss > maxmiss:
                 continue
             o_use = usage(o)
-            ups, nexts = [], []
+            ups, nexts, aboves = [], [], []
             for p in mates:
                 base = usage(p)
                 rows = [r for r in (p.get("l5r") or [])[-miss:] if not r.get("x")] if miss > 0 else []
@@ -417,12 +417,19 @@ def stepup(D, sport):
                                   else f"{f1(now)} {'attempts' if p['pos'] == 'QB' else 'touches' if p['pos'] == 'RB' else 'targets'} per game vs {f1(base)} season")]
                         ups.append((d / max(base, 1), p, why, f"{fmt(now)} {lbl}".strip() if sport != "NFL" else f"{f1(now)}/g vs {f1(base)}"))
                         continue
-                if cls(p) == cls(o) and base < o_use:
-                    nexts.append((base, p))
+                if cls(p) == cls(o):
+                    (nexts if base < o_use else aboves).append((base, p))
             ups.sort(key=lambda x: -x[0])
             nexts.sort(key=lambda x: -x[0])
+            aboves.sort(key=lambda x: -x[0])
             cands = [{"id": p["id"], "n": p["n"], "pos": p["pos"], "tag": "UP", "hl": hl, "why": why} for _, p, why, hl in ups[:3]]
-            for base, p in nexts[: max(0, 3 - len(cands))]:
+            seen = {c["id"] for c in cands}
+            for base, p in [x for x in aboves if x[1]["id"] not in seen][:2]:      # the stars above him soak up work too
+                cands.append({"id": p["id"], "n": p["n"], "pos": p["pos"], "tag": "ABOVE",
+                              "hl": f"{fmt(base)} {lbl}".strip() if sport != "NFL" else f"{f1(base)}/g",
+                              "why": [f"Already ahead of {o['n']} at {p['pos']}: {fmt(base)} {lbl or unit(p)}{' per game' if sport == 'NFL' else ''} "
+                                      f"(vs {fmt(o_use)}) - first in line to absorb his usage"]})
+            for base, p in nexts[: max(0, 5 - len(cands))]:
                 cands.append({"id": p["id"], "n": p["n"], "pos": p["pos"], "tag": "NEXT",
                               "hl": f"{fmt(base)} {lbl}".strip() if sport != "NFL" else f"{f1(base)}/g",
                               "why": [f"Next in line at {p['pos']}: {fmt(base)} {lbl or unit(p)}{' per game' if sport == 'NFL' else ''} (the absent {o['n']} averages {fmt(o_use)})"]})
