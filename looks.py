@@ -382,6 +382,15 @@ def stepup(D, sport):
     tm = team_map(D)
     cls = (lambda p: "D" if p["pos"] == "D" else "F") if sport == "NHL" else (lambda p: p["pos"])
     groups = []
+    # usage is only comparable within a role (QB attempts vs WR targets), so rank absences by
+    # how big each is relative to the biggest same-role player on the slate
+    top = {}
+    for lst in list((D.get("players") or {}).values()) + list((D.get("outs") or {}).values()):
+        for q in lst:
+            try:
+                top[cls(q)] = max(top.get(cls(q), 0), usage(q))
+            except Exception:
+                pass
     for t, outs in (D.get("outs") or {}).items():
         if t not in tm:
             continue
@@ -418,13 +427,13 @@ def stepup(D, sport):
                               "hl": f"{fmt(base)} {lbl}".strip() if sport != "NFL" else f"{f1(base)}/g",
                               "why": [f"Next in line at {p['pos']}: {fmt(base)} {lbl or unit(p)}{' per game' if sport == 'NFL' else ''} (the absent {o['n']} averages {fmt(o_use)})"]})
             if cands:
-                groups.append({"team": t, "opp": opp, "gid": g["id"], "use": o_use,
+                groups.append({"team": t, "opp": opp, "gid": g["id"], "use": o_use / max(top.get(cls(o), 0) or 1, 1e-9),
                                "out": {"n": o["n"], "pos": o["pos"], "st": o.get("st", ""), "inj": o.get("inj", ""), "missed": miss},
                                "cands": cands})
     groups.sort(key=lambda x: -x["use"])
     for x in groups:
         x.pop("use")
-    return groups[:8]
+    return groups[:12]
 
 
 def make(sport, D):
