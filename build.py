@@ -134,11 +134,23 @@ def last5(p, team, team_games):
     return game_rows(p, team, team_games[team][-5:])
 
 
+L5_IDX = {"QB": {"att": 0, "yds": 1, "rush": 3}, "RB": {"car": 0, "rush": 1, "rec": 2, "recy": 3},
+          "WR": {"tgt": 0, "rec": 1, "recy": 2}, "TE": {"tgt": 0, "rec": 1, "recy": 2}}
+
+
+def l5_avgs(p, rows):
+    """Per-game averages over the games he played in the team's last 5 (same units as the season cells)."""
+    played = [r for r in rows if not r.get("x")]
+    if not played:
+        return None
+    return {k: r1(sum(r["s"][i] for r in played) / len(played)) for k, i in L5_IDX.get(p["pos"], {}).items()}
+
+
 def player_blob(p, team_rz, team_last, team_games, st, injury, opp=None, results=None):
     rz = team_rz.get(p["team"], {"pass": 0, "rush": 0})
     rz_total = max(rz["pass"] + rz["rush"], 1)
     g = p["g"]
-    return {
+    b = {
         "id": p["id"], "n": p["name"], "pos": p["pos"], "g": g,
         "lw": p["last_wk"], "back": st == "" and p["last_wk"] < team_last,
         "st": st, "inj": injury,
@@ -152,9 +164,12 @@ def player_blob(p, team_rz, team_last, team_games, st, injury, opp=None, results
         "td": int(p["rtd"] + p["rectd"]), "ftd": int(p["first_td"]),
         "rzs": round(100 * (p["rz_car"] + p["rz_tgt"]) / rz_total),
         "l5r": last5(p, p["team"], team_games),
+        "l5a": None,
         "mtd": sum(1 for e in p["log"].values() if e["rtd"] + e["rectd"] >= 2),
         "vs": game_rows(p, p["team"], [(w, o) for w, o in team_games[p["team"]] if o == opp], results) if opp else [],
     }
+    b["l5a"] = l5_avgs(p, b["l5r"])
+    return b
 
 
 def nfl_blob(force_week=None):

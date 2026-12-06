@@ -354,16 +354,19 @@ function cellsFor(p, R) {
     return c2(p.toi_s, p.l5s, 'TOI', null, fmtToi, 1) + c2(p.sog, l.sog, 'SOG', R.sog) + c2(p.gpg, l.g, 'G', R.g) +
       c2(p.apg, l.a, 'A', R.a) + c2(p.pts, l.pts, 'PTS', R.pts);
   }
+  const a = p.l5a || null;
+  // per-game cell: season on top; last-5 average below (green higher / yellow lower) when he played in them
+  const pg = (k, lbl, rank) => a && a[k] != null ? c2(p[k], a[k], lbl, rank) : cell(f1(p[k]), lbl, rank);
   if (p.pos === 'QB') {
-    return cell(f1(p.att), 'ATT/g') + cell(f1(p.yds), 'YDS/g', R.pass) + cell(p.ptd, 'pTD', R.pTD) +
-      cell(f1(p.rush), 'RUSH/g', R.rush) + cell(p.rtd, 'rTD') + cell(p.deep, 'DEEP') + cell(p.rzp + '%', 'RZ PASS');
+    return pg('att', 'ATT/g') + pg('yds', 'YDS/g', R.pass) + cell(p.ptd, 'pTD', R.pTD) +
+      pg('rush', 'RUSH/g', R.rush) + cell(p.rtd, 'rTD') + cell(p.deep, 'DEEP') + cell(p.rzp + '%', 'RZ PASS');
   }
   if (p.pos === 'RB') {
-    return cell(f1(p.car), 'CAR/g') + cell(f1(p.rush), 'RUSH/g', R.rush) + cell(p.rzc, 'RZ CAR') + cell(p.glc, 'GL CAR') +
-      cell(f1(p.rec), 'REC/g') + cell(f1(p.recy), 'RECY/g', R.rec) + cell(p.td, 'TD', R.TD, p.td >= 8) +
+    return pg('car', 'CAR/g') + pg('rush', 'RUSH/g', R.rush) + cell(p.rzc, 'RZ CAR') + cell(p.glc, 'GL CAR') +
+      pg('rec', 'REC/g') + pg('recy', 'RECY/g', R.rec) + cell(p.td, 'TD', R.TD, p.td >= 8) +
       cell(p.ftd, '1st TD', null, p.ftd >= 2) + cell(p.rzs + '%', 'RZ%');
   }
-  return cell(f1(p.tgt), 'TGT/g') + cell(f1(p.rec), 'REC/g', R.rec) + cell(f1(p.recy), 'RECY/g', R.yds) +
+  return pg('tgt', 'TGT/g') + pg('rec', 'REC/g', R.rec) + pg('recy', 'RECY/g', R.yds) +
     cell(f1(p.ypr), 'Y/R') + cell(p.rztgt, 'RZ TGT') + cell(p.td, 'TD', R.TD, p.td >= 6) +
     cell(p.ftd, '1st TD', null, p.ftd >= 2) + cell(p.rzs + '%', 'RZ%');
 }

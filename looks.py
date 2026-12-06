@@ -39,6 +39,21 @@ def pcts(vals):
     return out
 
 
+STEP_W = 0.25      # same size as the other main factors
+
+
+def step_map(D, sport):
+    """(team, player id) -> 1.0 UP / 0.7 ABOVE / 0.5 NEXT, plus the why-line, from the stepping-up card."""
+    out = {}
+    for gr in stepup(D, sport):
+        for c in gr["cands"]:
+            val = {"UP": 1.0, "ABOVE": 0.7, "NEXT": 0.5}.get(c["tag"], 0)
+            key = (gr["team"], c["id"])
+            if val > out.get(key, (0, ""))[0]:
+                out[key] = (val, f"Stepping up ({c['tag']}): {gr['out']['n']} is {gr['out']['st'] or 'out'} - " + c["why"][0])
+    return out
+
+
 def rank(cands, comps):
     """Order candidates by weighted percentile score, best first."""
     if not cands:
@@ -62,9 +77,25 @@ def row(c, hl, why):
             "gid": c["gid"], "hl": hl, "why": why}
 
 
+_STEP = {}          # set per sport in make(): (team, player id) -> (value, why-line)
+
+
+def _stepval(c):
+    return _STEP.get((c["team"], c["p"]["id"]), (0, ""))[0]
+
+
 def section(key, title, sub, cands, comps, hl, why, top=TOP, empty=None):
+    comps = list(comps) + [(STEP_W, _stepval)]       # stepping-up counts as one more factor in every list
+
+    def why2(c):
+        lines = list(why(c))
+        s = _STEP.get((c["team"], c["p"]["id"]))
+        if s and s[0] > 0:
+            lines.append(s[1])
+        return lines
     ranked = rank(cands, comps)[:top]
-    return {"k": key, "title": title, "sub": sub, "rows": [row(c, hl(c), why(c)) for c in ranked],
+    return {"k": key, "title": title, "sub": sub + " Plus a boost for teammates stepping up after an injury.",
+            "rows": [row(c, hl(c), why2(c)) for c in ranked],
             "empty": empty or "Nothing qualifies in today's games."}
 
 
@@ -444,6 +475,11 @@ def stepup(D, sport):
 
 
 def make(sport, D):
+    _STEP.clear()
+    try:
+        _STEP.update(step_map(D, sport))
+    except Exception as exc:
+        print(f"warning: step-up factor skipped: {exc}")
     secs_ = {"NFL": nfl, "NBA": nba, "NHL": nhl}[sport](D)
     step = {"k": "step", "title": "Stepping up",
             "sub": ("Major players recently out (" + ("up to 2 games" if sport == "NFL" else "up to 4 games") +
