@@ -332,16 +332,16 @@ def aggregate(slate, finals, boxes, today, firsts=None, confirmed=None):
                     season, b["l5"]["min"])
         cf = (confirmed or {}).get(t)
         cfn = {n: slot for n, slot in cf} if cf else {}
-        pool = [b for b in blobs if b["l5"]["min"] >= 10 or (cfn and LU.nm(b["n"]) in cfn)]
+        pool = [b for b in blobs if b["l5"]["min"] >= 10 or (cfn and LU.key(b, cfn) in cfn)]
         pool.sort(key=start_key, reverse=True)
         starters = pool[:5]
         if cfn:
-            hit = [b for b in pool if LU.nm(b["n"]) in cfn]
+            hit = [b for b in pool if LU.key(b, cfn) in cfn]
             if len(hit) == 5:                      # all five matched -> use the posted lineup
                 starters = hit
                 for b in hit:
                     b["cf"] = 1
-                    b["slot"] = cfn[LU.nm(b["n"])]
+                    b["slot"] = cfn[LU.key(b, cfn)]
         for b in pool:
             b["ps"] = 1 if any(b is s for s in starters) else 0
         if cfn and all(b.get("cf") for b in starters):

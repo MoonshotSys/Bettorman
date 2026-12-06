@@ -15,13 +15,63 @@ def nm(s):
     return re.sub(r"[^a-z]", "", s)
 
 
+ESPN = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba"
+CORE = "https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/events"
+_pos = {}
+
+
+def espn_pos(ref):
+    if ref not in _pos:
+        try:
+            j = C.get_json(ref.replace("http://", "https://"), retries=1, timeout=15)
+            a = (j.get("abbreviation") or "").upper()
+            _pos[ref] = a if a in ("PG", "SG", "SF", "PF", "C", "G", "F") else ""
+        except Exception:
+            _pos[ref] = ""
+    return _pos[ref]
+
+
+def key(b, cfn):
+    """Key of this player in a team's confirmed map (ESPN id or normalized name)."""
+    k = "id:" + str(b["id"])
+    return k if k in cfn else nm(b["n"])
+
+
+def fetch_espn(out):
+    """Fallback/second source: ESPN core-API roster flags `starter` once lineups are set.
+    Keys are ESPN player ids (not names)."""
+    try:
+        day = C.today_et().strftime("%Y%m%d")
+        sb = C.get_json(f"{ESPN}/scoreboard?dates={day}", retries=2, timeout=20)
+    except Exception as exc:
+        print(f"lineups: espn scoreboard unavailable: {exc}")
+        return
+    for e in sb.get("events", []):
+        if e["status"]["type"]["state"] == "post":
+            continue
+        for t in e["competitions"][0]["competitors"]:
+            tri = FIX.get(t["team"]["abbreviation"], t["team"]["abbreviation"])
+            if tri in out:
+                continue
+            try:
+                r = C.get_json(f"{CORE}/{e['id']}/competitions/{e['id']}/competitors/{t['id']}/roster",
+                               retries=1, timeout=20)
+            except Exception:
+                continue
+            st = [x for x in r.get("entries", []) if x.get("starter")]
+            if len(st) == 5:
+                out[tri] = [("id:" + str(x["playerId"]),
+                             espn_pos((x.get("position") or {}).get("$ref", "")) if x.get("position") else "")
+                            for x in st]
+
+
 def fetch():
     out = {}
     try:
         sb = C.get_json(f"{CDN}/scoreboard/todaysScoreboard_00.json", retries=2, timeout=20)
     except Exception as exc:
         print(f"lineups: scoreboard unavailable: {exc}")
-        return out
+        sb = {}
     for g in sb.get("scoreboard", {}).get("games", []):
         if g.get("gameStatus") == 3:        # final
             continue
@@ -37,5 +87,7 @@ def fetch():
                   for p in t.get("players", []) if str(p.get("starter")) == "1"]
             if tri and len(st) == 5:
                 out[tri] = st
-    print(f"lineups: confirmed starters for {len(out)} teams")
+    n1 = len(out)
+    fetch_espn(out)
+    print(f"lineups: confirmed starters for {len(out)} teams (NBA.com {n1}, ESPN {len(out) - n1})")
     return out

@@ -59,7 +59,12 @@ def main():
             tri = {g["homeTeam"]["teamTricode"], g["awayTeam"]["teamTricode"]}
             if tri == {t["team"]["abbreviation"] for t in comp["competitors"]}:
                 nba_box = grab("nba box", lambda: C.get_json(f"{NBA_CDN}/boxscore/boxscore_{g['gameId']}.json", retries=2))
-        data = {"minutes_to_tip": round(mins), "captured": now.isoformat(),
+        posmap = {i: grab("pos", lambda i=i: C.get_json(
+            f"https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/positions/{i}", retries=1))
+            for i in range(1, 13)} if b == 70 else {}
+        data = {"espn_position_ids": {k: (v.get("abbreviation"), v.get("displayName")) if isinstance(v, dict) else v
+                                      for k, v in posmap.items()},
+                "minutes_to_tip": round(mins), "captured": now.isoformat(),
                 "espn_boxscore": (summ or {}).get("boxscore"), "espn_header": (summ or {}).get("header"),
                 "espn_core_roster": core, "nba_cdn_boxscore": nba_box}
         with open(fn, "w") as f:
