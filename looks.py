@@ -7,6 +7,7 @@ scale) and combined with fixed weights. Each row carries 'why' lines with the ra
 """
 
 TOP = 5
+KEEP = 15        # rows stored per list; the page shows the top 5 among the games chosen with the time slider
 
 
 def f1(x):
@@ -84,7 +85,7 @@ def _stepval(c):
     return _STEP.get((c["team"], c["p"]["id"]), (0, ""))[0]
 
 
-def section(key, title, sub, cands, comps, hl, why, top=TOP, empty=None):
+def section(key, title, sub, cands, comps, hl, why, top=KEEP, empty=None):
     comps = list(comps) + [(STEP_W, _stepval)]       # stepping-up counts as one more factor in every list
 
     def why2(c):
