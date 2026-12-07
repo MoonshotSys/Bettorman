@@ -6,6 +6,9 @@ import unicodedata
 import common as C
 
 CDN = "https://cdn.nba.com/static/json/liveData"
+NBA_HDR = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+           "Referer": "https://www.nba.com/", "Origin": "https://www.nba.com", "Accept": "application/json, text/plain, */*",
+           "Accept-Language": "en-US,en;q=0.9"}
 FIX = {"GS": "GSW", "NY": "NYK", "SA": "SAS", "NO": "NOP", "UTAH": "UTA", "WSH": "WAS", "PHO": "PHX"}
 
 
@@ -67,7 +70,7 @@ def fetch_espn(out):
 def fetch():
     out = {}
     try:
-        sb = C.get_json(f"{CDN}/scoreboard/todaysScoreboard_00.json", retries=2, timeout=20)
+        sb = C.get_json(f"{CDN}/scoreboard/todaysScoreboard_00.json", retries=2, timeout=20, headers=NBA_HDR)
     except Exception as exc:
         print(f"lineups: scoreboard unavailable: {exc}")
         sb = {}
@@ -75,7 +78,7 @@ def fetch():
         if g.get("gameStatus") == 3:        # final
             continue
         try:
-            box = C.get_json(f"{CDN}/boxscore/boxscore_{g['gameId']}.json", retries=1, timeout=20)["game"]
+            box = C.get_json(f"{CDN}/boxscore/boxscore_{g['gameId']}.json", retries=1, timeout=20, headers=NBA_HDR)["game"]
         except Exception:
             continue                          # not posted yet
         for side in ("homeTeam", "awayTeam"):

@@ -11,11 +11,11 @@ DATA = os.path.join(HERE, "data")
 UA = {"User-Agent": "Mozilla/5.0"}
 
 
-def get_json(url, retries=3, timeout=40):
+def get_json(url, retries=3, timeout=40, headers=None):
     last = None
     for i in range(retries):
         try:
-            req = urllib.request.Request(url, headers=UA)
+            req = urllib.request.Request(url, headers=headers or UA)
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return json.load(r)
         except Exception as exc:  # network, 4xx/5xx, bad json

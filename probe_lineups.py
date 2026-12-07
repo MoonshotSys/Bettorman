@@ -14,6 +14,7 @@ import common as C
 ESPN = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba"
 CORE = "https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/events"
 NBA_CDN = "https://cdn.nba.com/static/json/liveData"
+from lineups import NBA_HDR
 OUT = os.path.join(C.HERE, "samples")
 BANDS = (15, 40, 70)
 
@@ -53,16 +54,24 @@ def main():
             core[t["team"]["abbreviation"]] = grab(
                 "core", lambda: C.get_json(f"{CORE}/{e['id']}/competitions/{e['id']}/competitors/{t['id']}/roster", retries=2))
         if nba_sb is None:
-            nba_sb = grab("nba scoreboard", lambda: C.get_json(f"{NBA_CDN}/todaysScoreboard_00.json", retries=2))
+            nba_sb = grab("nba scoreboard", lambda: C.get_json(f"{NBA_CDN}/scoreboard/todaysScoreboard_00.json", retries=2, headers=NBA_HDR))
         nba_box = {}
         for g in (nba_sb or {}).get("scoreboard", {}).get("games", []):
             tri = {g["homeTeam"]["teamTricode"], g["awayTeam"]["teamTricode"]}
             if tri == {t["team"]["abbreviation"] for t in comp["competitors"]}:
-                nba_box = grab("nba box", lambda: C.get_json(f"{NBA_CDN}/boxscore/boxscore_{g['gameId']}.json", retries=2))
+                nba_box = grab("nba box", lambda: C.get_json(f"{NBA_CDN}/boxscore/boxscore_{g['gameId']}.json", retries=2, headers=NBA_HDR))
         posmap = {i: grab("pos", lambda i=i: C.get_json(
             f"https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/positions/{i}", retries=1))
             for i in range(1, 13)} if b == 70 else {}
-        data = {"espn_position_ids": {k: (v.get("abbreviation"), v.get("displayName")) if isinstance(v, dict) else v
+        rw = None
+        if b == 40:     # one look at a public lineups page that lists PG/SG/SF/PF/C per team
+            try:
+                import urllib.request
+                rq = urllib.request.Request("https://www.rotowire.com/basketball/nba-lineups.php", headers=NBA_HDR)
+                rw = urllib.request.urlopen(rq, timeout=25).read().decode("utf-8", "ignore")[:600000]
+            except Exception as exc:
+                rw = f"error: {exc}"
+        data = {"rotowire_html": rw, "espn_position_ids": {k: (v.get("abbreviation"), v.get("displayName")) if isinstance(v, dict) else v
                                       for k, v in posmap.items()},
                 "minutes_to_tip": round(mins), "captured": now.isoformat(),
                 "espn_boxscore": (summ or {}).get("boxscore"), "espn_header": (summ or {}).get("header"),
