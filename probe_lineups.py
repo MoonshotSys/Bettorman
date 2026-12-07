@@ -66,7 +66,9 @@ def main():
                                       for k, v in posmap.items()},
                 "minutes_to_tip": round(mins), "captured": now.isoformat(),
                 "espn_boxscore": (summ or {}).get("boxscore"), "espn_header": (summ or {}).get("header"),
-                "espn_core_roster": core, "nba_cdn_boxscore": nba_box}
+                "espn_core_roster": core, "nba_cdn_boxscore": nba_box,
+                "nba_cdn_scoreboard_note": (nba_sb if isinstance(nba_sb, dict) and "error" in nba_sb else
+                                            f"games: {len((nba_sb or {}).get('scoreboard', {}).get('games', []))}")}
         with open(fn, "w") as f:
             json.dump(data, f)
         print("saved", fn)
