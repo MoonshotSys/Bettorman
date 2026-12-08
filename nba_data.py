@@ -330,21 +330,21 @@ def aggregate(slate, finals, boxes, today, firsts=None, confirmed=None):
             # starter) isn't over- or under-rated
             return (round(0.6 * rate + 0.4 * season, 2), rows[-1].get("st", 0) if rows else 0,
                     season, b["l5"]["min"])
-        cf = (confirmed or {}).get(t)
-        cfn = {n: slot for n, slot in cf} if cf else {}
-        pool = [b for b in blobs if b["l5"]["min"] >= 10 or (cfn and LU.key(b, cfn) in cfn)]
+        res = LU.resolve((confirmed or {}).get(LU.canon(t)), blobs)
+        ids = {str(i) for i in res["ids"]} if res else set()
+        pool = [b for b in blobs if b["l5"]["min"] >= 10 or str(b["id"]) in ids]
         pool.sort(key=start_key, reverse=True)
         starters = pool[:5]
-        if cfn:
-            hit = [b for b in pool if LU.key(b, cfn) in cfn]
-            if len(hit) == 5:                      # all five matched -> use the posted lineup
-                starters = hit
-                for b in hit:
+        if res:
+            starters = [b for b in pool if str(b["id"]) in ids]
+            for b in starters:
+                if res["conf"]:
                     b["cf"] = 1
-                    b["slot"] = cfn[LU.key(b, cfn)]
+                if res["slots"].get(b["id"]) or res["slots"].get(str(b["id"])):
+                    b["slot"] = res["slots"].get(b["id"]) or res["slots"].get(str(b["id"]))
         for b in pool:
             b["ps"] = 1 if any(b is s for s in starters) else 0
-        if cfn and all(b.get("cf") for b in starters):
+        if res and any(b.get("slot") for b in starters):
             order = {"PG": 0, "SG": 1, "SF": 2, "PF": 3, "C": 4, "G": 0, "F": 3}
             starters.sort(key=lambda b: order.get(b.get("slot"), 5))
         else:
