@@ -142,5 +142,5 @@ def resolve(entry, blobs):
         slots = rwh if rwh and set(map(str, rwh)) == set(ids) else {}
         return {"ids": ids, "conf": True, "slots": slots}
     if rwh:                                   # RotoWire's expected lineup: better than guessing from minutes
-        return {"ids": list(rwh), "conf": False, "slots": {}}
+        return {"ids": list(rwh), "conf": False, "slots": rwh}
     return None
