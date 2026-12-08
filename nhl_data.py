@@ -200,7 +200,13 @@ def build(today=None):
     firsts = {gid: f for gid, f in C.pmap(fg, [g for g, _ in boxes]) if f is not None}
     print(f"NHL: first-goal data for {sum(1 for f in firsts.values() if f.get('fg'))}/{len(boxes)} games"
           + ("" if firsts else "  (feed unavailable; 1st-goal looks will be empty)"), file=sys.stderr)
-    return aggregate(slate, finals, boxes, load_injuries(), today, firsts)
+    try:
+        import lineups as LU
+        lu = LU.fetch_nhl()
+    except Exception as exc:
+        print(f"NHL lineups skipped: {exc}", file=sys.stderr)
+        lu = {}
+    return aggregate(slate, finals, boxes, load_injuries(), today, firsts, lu)
 
 
 def season_label(today):
@@ -228,8 +234,9 @@ def vs_rows(p, tg, opp, by_id, team):
     return out[-4:]
 
 
-def aggregate(slate, finals, boxes, inj, today, firsts=None):
+def aggregate(slate, finals, boxes, inj, today, firsts=None, lu=None):
     firsts = firsts or {}
+    lu = lu or {}
     finals = sorted(finals, key=lambda g: g["utc"])
     team_games, gp = {}, {}
     box_by_id = {g["id"]: (g, rows) for g, rows in boxes}
@@ -313,6 +320,16 @@ def aggregate(slate, finals, boxes, inj, today, firsts=None):
         fwd = sorted([b for b in blobs if b["pos"] != "D"], key=lambda b: b["l5s"], reverse=True)[:SHOW_F]
         dfn = sorted([b for b in blobs if b["pos"] == "D"], key=lambda b: b["l5s"], reverse=True)[:SHOW_D]
         out_players[t] = fwd + dfn
+        try:
+            pp = (lu.get(t) or {}).get("pp") or {}
+            for b in out_players[t]:
+                k = name_key(b["n"])
+                for u in (1, 2):
+                    if k in [name_key(x) for x in pp.get(u, [])]:
+                        b["pp"] = u
+                        break
+        except Exception:
+            pass
         out_outs[t] = outs
 
     out_games = []
@@ -324,6 +341,8 @@ def aggregate(slate, finals, boxes, inj, today, firsts=None):
             "away": e["away"], "home": e["home"], "arec": e["arec"], "hrec": e["hrec"],
             "total": e["total"], "aml": e["aml"], "hml": e["hml"], "spread": e["spread"], "div": False,
             "prior": [f"{f['date']}: {f['away']} {f['ascore']}-{f['hscore']} {f['home']}" for f in met],
+            "gl": {side: {"n": lu[e[side]]["g"], "cf": bool(lu[e[side]].get("gc"))}
+                   for side in ("away", "home") if (lu.get(e[side]) or {}).get("g")} or None,
             "fgx": {side: {"sf": [tsf.get(e[side], 0), tfn.get(e[side], 0)],
                            "cf": [tcf.get(e[side], 0), tfn.get(e[side], 0)]} for side in ("away", "home")}
                    if tfn else None,

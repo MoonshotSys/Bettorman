@@ -144,3 +144,43 @@ def resolve(entry, blobs):
     if rwh:                                   # RotoWire's expected lineup: better than guessing from minutes
         return {"ids": list(rwh), "conf": False, "slots": rwh}
     return None
+
+
+NHL_URL = "https://www.rotowire.com/hockey/nhl-lineups.php"
+NHL_FIX = {"UTH": "UTA", "TB": "TBL", "NJ": "NJD", "SJ": "SJS", "LA": "LAK", "WAS": "WSH", "VEG": "VGK",
+           "MON": "MTL", "WIN": "WPG", "CLB": "CBJ"}
+
+
+def parse_rotowire_nhl(page):
+    """-> {team: {"g": goalie full name, "gc": confirmed bool, "pp": {1: [nm..], 2: [nm..]}}}"""
+    out = {}
+    for box in page.split('<div class="lineup__box">')[1:]:
+        abbrs = [NHL_FIX.get(a.upper(), a.upper()) for a in re.findall(r'class="lineup__abbr">([A-Za-z]+)<', box)[:2]]
+        lists = re.split(r'<ul class="lineup__list is-(?:visit|home)">', box)[1:3]
+        if len(abbrs) != 2 or len(lists) != 2:
+            continue
+        for tri, ul in zip(abbrs, lists):
+            ent = {"pp": {}}
+            m = re.search(r'lineup__player-highlight-name">\s*<a[^>]*>([^<]+)</a>', ul)
+            if m:
+                ent["g"] = _html.unescape(m.group(1)).strip()
+                ent["gc"] = "is-confirmed" in ul.split("lineup__title")[0]
+            for k in (1, 2):
+                mm = re.search(r'POWER PLAY #%d</li>(.*?)(?=<li class="lineup__title|$)' % k, ul, re.S)
+                if mm:
+                    names = re.findall(r'<a title="([^"]+)"', mm.group(1))
+                    if names:
+                        ent["pp"][k] = [_html.unescape(n) for n in names[:5]]
+            if ent.get("g") or ent["pp"]:
+                out[tri] = ent
+    return out
+
+
+def fetch_nhl():
+    try:
+        rq = urllib.request.Request(NHL_URL, headers=NBA_HDR)
+        page = urllib.request.urlopen(rq, timeout=25).read().decode("utf-8", "ignore")
+        return parse_rotowire_nhl(page)
+    except Exception as exc:
+        print(f"lineups: RotoWire NHL unavailable: {exc}")
+        return {}

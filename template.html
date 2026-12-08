@@ -166,6 +166,7 @@ button{font-family:inherit;color:inherit}
 .pl.nhl .pl-top{margin-bottom:3px}
 .pl.nhl .pl-name{font-size:12px}
 .pl.nhl .pos{padding:1px 4px}
+.gl{font-weight:700}.gl.cf{color:#3ddc84}.gl.pj{color:#f5c542}
 .pl.nhl .pl-stats{gap:2px 1px}
 .pl.nhl .c b{font-size:11px}
 .pl.nhl .pl-more{padding-top:2px;font-size:8px}
@@ -412,7 +413,7 @@ function playerCard(p, dfn, D) {
   const tags = sport === 'NFL' ? tagsNFL(p) : tagsGeneric(p);
   return `<div class="pl${p.back ? ' back' : ''}${sport === 'NHL' ? ' nhl' : ''}">
     <div class="pl-hit" data-act="pl" data-pid="${esc(k)}">
-    <div class="pl-top"><span class="pos ${sport === 'NHL' ? p.pg : p.pos}">${ptxt(p.pos)}</span>${/^(PG|SG|SF|PF|C)$/.test(p.slot || '') ? `<span class="pos slot${p.cf ? '' : ' pj'}" title="${p.cf ? 'confirmed' : 'projected'} lineup slot">${p.slot}</span>` : ''}<span class="pl-name${p.back ? ' back' : ''}">${esc(p.n)}</span>
+    <div class="pl-top"><span class="pos ${sport === 'NHL' ? p.pg : p.pos}">${ptxt(p.pos)}</span>${p.pp ? `<span class="pos slot pj" title="power play unit ${p.pp} (RotoWire)">PP${p.pp}</span>` : ''}${/^(PG|SG|SF|PF|C)$/.test(p.slot || '') ? `<span class="pos slot${p.cf ? '' : ' pj'}" title="${p.cf ? 'confirmed' : 'projected'} lineup slot">${p.slot}</span>` : ''}<span class="pl-name${p.back ? ' back' : ''}">${esc(p.n)}</span>
     <button class="star${star ? ' on' : ''}" data-act="star" data-pid="${esc(k)}" aria-label="star player">${star ? '★' : '☆'}</button></div>
     ${tags ? `<div class="tags-row" style="margin:-2px 0 6px">${tags}</div>` : ''}
     <div class="pl-stats">${cellsFor(p, R)}</div>
@@ -460,6 +461,12 @@ function section(off, dfn, D) {
     ${outs.length ? `<div class="out-h">OUT / INJURED · ${outs.length}</div>${outs.map(outLine).join('')}` : ''}</div>`;
 }
 
+function goalieLine(g) {
+  if (sport !== 'NHL' || !g.gl) return '';
+  const s = side => { const x = g.gl[side]; return x ? `${g[side]}: <span class="gl ${x.cf ? 'cf' : 'pj'}">${esc(x.n)} · ${x.cf ? 'CONFIRMED' : 'EXPECTED'}</span>` : `${g[side]}: –`; };
+  return `<div class="fbline">STARTING GOALIE · ${s('away')} &nbsp;|&nbsp; ${s('home')}</div>`;
+}
+
 function fbLine(g) {
   const sf = v => v ? `${v[0]}/${v[1]}` : '–';
   if (sport === 'NBA' && g.fbx) {
@@ -494,7 +501,7 @@ function gameCard(g, D) {
         ${g.div ? '<span class="badge div">DIV</span>' : ''}${wxBadge(g)}${state}
         <span class="badge meet" title="${esc(g.prior.join('; '))}">${prior}</span></div>
     </div>
-    ${fbLine(g)}
+    ${goalieLine(g)}${fbLine(g)}
     ${teamDrop(g, g.away, g.home, D)}${teamDrop(g, g.home, g.away, D)}</div>`;
 }
 
