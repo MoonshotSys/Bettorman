@@ -33,7 +33,38 @@ def grab(label, fn):
         return {"error": str(exc)[:200], "label": label}
 
 
+PAGES = {"nhl_lineups": "https://www.rotowire.com/hockey/nhl-lineups.php",
+         "nfl_injuries": "https://www.rotowire.com/football/injury-report.php",
+         "nhl_injuries": "https://www.rotowire.com/hockey/injury-report.php"}
+
+
+def capture_pages():
+    """Save RotoWire reference pages (gzipped, twice a day) so their layout can be read before building on them."""
+    import gzip
+    import urllib.request
+    now = C.now_et_iso()
+    slot = "am" if int(now[11:13]) < 16 else "pm"
+    day = C.today_et().strftime("%Y%m%d")
+    for name, url in PAGES.items():
+        fn = os.path.join(OUT, f"rw_{name}_{day}_{slot}.html.gz")
+        if os.path.exists(fn):
+            continue
+        try:
+            rq = urllib.request.Request(url, headers=NBA_HDR)
+            raw = urllib.request.urlopen(rq, timeout=25).read()[:900000]
+            with gzip.open(fn, "wb") as f:
+                f.write(raw)
+            print("saved", fn, len(raw))
+        except Exception as exc:
+            print(f"capture {name} failed: {exc}")
+
+
 def main():
+    os.makedirs(OUT, exist_ok=True)
+    try:
+        capture_pages()
+    except Exception as exc:
+        print(f"page capture skipped: {exc}")
     day = C.today_et().strftime("%Y%m%d")
     sb = C.get_json(f"{ESPN}/scoreboard?dates={day}")
     now = datetime.now(timezone.utc)
