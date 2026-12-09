@@ -31,7 +31,8 @@ body{font-family:var(--sans);background:var(--bg);color:var(--text);min-height:1
 button{font-family:inherit;color:inherit}
 
 /* header */
-.hdr-wrap{position:sticky;top:0;background:var(--bg);z-index:50}
+.hdr-wrap{background:var(--bg)}
+.nav{position:sticky;top:0;background:var(--bg);z-index:50}
 .hdr{padding:10px 12px 6px;display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
 .hdr-title{font-family:var(--mono);font-size:17px;font-weight:700;letter-spacing:.08em;display:flex;align-items:center;gap:8px}
 .hdr-title .g{background:linear-gradient(90deg,#00e5ff 0%,#c0e8ff 35%,#ffffff 55%,#ffb0d8 75%,#ff2d9b 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
@@ -208,6 +209,11 @@ button{font-family:inherit;color:inherit}
 .l5x2 b{color:var(--amber)}
 .lk{margin:8px 6px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg2);overflow:hidden}
 .lk-h{padding:9px 10px 7px;background:var(--bg3);border-bottom:1px solid var(--border)}
+.lk-h{display:block;width:100%;text-align:left;border:none;border-bottom:1px solid var(--border);cursor:pointer}
+.lk-ht{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.lk-c{font-size:9px;color:var(--text3);border:1px solid var(--border2);border-radius:8px;padding:0 6px;margin-left:4px;font-weight:600}
+.lk-w{font-size:9px;color:var(--text3);padding:0 2px}
+.st-out .oi{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .lk-t{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--green)}
 .lk-s{font-size:9px;color:var(--text3);margin-top:2px;line-height:1.4}
 .lk-r{display:block;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid var(--bg4);padding:8px 10px;cursor:pointer}
@@ -243,8 +249,8 @@ button{font-family:inherit;color:inherit}
     </div>
     <div class="hdr-right" id="hdrRight"></div>
   </div>
-  <div class="tabs" id="sportTabs"></div>
-  <div class="tabs sub" id="pageTabs"></div>
+  <div class="nav"><div class="tabs" id="sportTabs"></div>
+  <div class="tabs sub" id="pageTabs"></div></div>
   <div class="filters" id="filters"></div>
   <div id="slider"></div>
 </div>
@@ -274,7 +280,9 @@ const L5H = {NFL: {QB: ['ATT', 'YDS', 'pTD', 'RUSH', 'rTD'], RB: ['CAR', 'YDS', 
   WR: ['TGT', 'REC', 'YDS', 'TD'], TE: ['TGT', 'REC', 'YDS', 'TD']},
   NBA: ['MIN', 'PTS', '3PM', 'REB', 'AST', 'PRA'], NHL: ['TOI', 'SOG', 'G', 'A', 'PTS']};
 let sport = 'NFL', page = 'Games', dayF = 'ALL', RN = 32;
-const openGames = new Set(), openPl = new Set(), openTeams = new Set();
+const openGames = new Set(), openPl = new Set(), openTeams = new Set(), lkTog = new Set();
+const lkIsOpen = s => (s.k === 'step') === lkTog.has(sport + ':' + s.k);
+const lkHead = (s, n) => `<button class="lk-h" data-act="lkh" data-k="${esc(sport + ':' + s.k)}"><div class="lk-ht"><span class="lk-t">${esc(s.title)}${n != null ? ` <span class="lk-c">${n}</span>` : ''}</span><span class="earr">${lkIsOpen(s) ? '▲' : '▼'}</span></div><div class="lk-s">${esc(s.sub)}</div></button>`;
 const SL = {};      // sport -> [lo, hi] slot indexes chosen with the time slider
 let watch = new Set();
 try {
@@ -449,7 +457,7 @@ function dvpBlock(dfn, D) {
   const cfg = CFG[sport];
   return `<div class="dvp${cfg.wide ? ' wide' : ''}">` + cfg.pos.map(pos => {
     const ms = Object.keys(cfg.lbl[pos]), R = ranksFor(D, dfn, pos);
-    return `<div class="dv"><span class="dv-pos">${ptxt(pos)}</span>` +
+    return `<div class="dv"${sport === 'NFL' && (pos === 'QB' || pos === 'TE') ? ' style="grid-column:1/-1"' : ''}><span class="dv-pos">${ptxt(pos)}</span>` +
       ms.map(m => `<span class="dv-m">${cfg.lbl[pos][m]}${rk(R[m])}</span>`).join('') + '</div>';
   }).join('') + '</div>';
 }
@@ -463,7 +471,7 @@ function nbaList(ps, dfn, D) {
 
 function section(off, dfn, D) {
   const outs = (D.outs && D.outs[off]) || [], ps = (D.players && D.players[off]) || [];
-  return `<div class="sec"><div class="sec-h">${off} ${CFG[sport].who} <span class="vs">vs</span> ${dfn} DEFENSE</div>
+  return `<div class="sec">
     ${dvpBlock(dfn, D)}${sport === 'NBA' ? nbaList(ps, dfn, D) : ps.map(p => playerCard(p, dfn, D)).join('')}
     ${outs.length ? `<div class="out-h">OUT / INJURED · ${outs.length}</div>${outs.map(outLine).join('')}` : ''}</div>`;
 }
@@ -534,7 +542,7 @@ const lkStar = id => { const k = sport + ':' + id, on = watch.has(k); return `<s
 function stepCard(s, gm, D) {
   const stl = {'Out': 'OUT', 'Injured Reserve': 'IR', 'Suspension': 'SUSP', 'OUT': 'OUT', 'DOUBT': 'DOUBT', 'IR': 'IR'};
   const groups = s.groups.filter(gr => !gm[gr.gid] || inRange(gm[gr.gid], D));
-  return `<div class="lk"><div class="lk-h"><div class="lk-t">${esc(s.title)}</div><div class="lk-s">${esc(s.sub)}</div></div>` +
+  return `<div class="lk">${lkHead(s, groups.length)}` + (!lkIsOpen(s) ? '' :
     (groups.length ? groups.map(gr => {
       const g = gm[gr.gid], o = gr.out;
       return `<div class="st-g"><div class="st-out"><b>${esc(stl[o.st] || o.st || 'OUT')}</b><span class="oname">${ptxt(o.pos)} ${esc(o.n)}</span>${o.inj ? `<span class="oi">${esc(o.inj)}</span>` : ''}
@@ -542,11 +550,10 @@ function stepCard(s, gm, D) {
         gr.cands.map(r => {
           const id = `L|${sport}|step|${gr.team}|${o.n}|${r.id}`, open = openPl.has(id);
           return `<button class="lk-r" data-act="pl" data-pid="${esc(id)}"><div class="lk-top"><span class="tg ${r.tag}">${r.tag}</span>
-            <span class="pos ${r.pos}">${ptxt(r.pos)}</span><span class="lk-name">${esc(r.n)}</span><span class="lk-hl">${esc(r.hl)}</span>${lkStar(r.id)}</div>
-            <div class="lk-g">${open ? '▲ hide why' : '▼ why'}</div>
+            <span class="pos ${r.pos}">${ptxt(r.pos)}</span><span class="lk-name">${esc(r.n)}</span><span class="lk-hl">${esc(r.hl)}</span><span class="lk-w">${open ? '▲' : '▼'}</span>${lkStar(r.id)}</div>
             ${open ? `<div class="lk-why">${r.why.map(w => `<div>${esc(w)}</div>`).join('')}</div>` : ''}</button>`;
         }).join('') + '</div>';
-    }).join('') : `<div class="lk-e">${esc(s.empty)}</div>`) + '</div>';
+    }).join('') : `<div class="lk-e">${esc(s.empty)}</div>`)) + '</div>';
 }
 
 const rows0 = s => s.rows.length ? 'No one on this list plays in the games chosen with the time slider.' : s.empty;
@@ -555,8 +562,8 @@ function looksView(D) {
   const gm = {}; D.games.forEach(g => gm[g.id] = g);
   if (!secs.length) return empty('No looks yet', 'Looks could not be built for this sport in this run.');
   return secs.map(s => { const rows = s.k === 'step' ? [] : s.rows.filter(r => !gm[r.gid] || inRange(gm[r.gid], D)).slice(0, 5);
-    return s.k === 'step' ? stepCard(s, gm, D) : `<div class="lk"><div class="lk-h"><div class="lk-t">${esc(s.title)}</div><div class="lk-s">${esc(s.sub)}</div></div>` +
-    (rows.length ? rows.map((r, i) => {
+    return s.k === 'step' ? stepCard(s, gm, D) : `<div class="lk">${lkHead(s)}` + (!lkIsOpen(s) ? '' :
+    rows.length ? rows.map((r, i) => {
       const id = `L|${sport}|${s.k}|${r.id}`, open = openPl.has(id), g = gm[r.gid];
       return `<button class="lk-r" data-act="pl" data-pid="${esc(id)}"><div class="lk-top"><span class="lk-n">${i + 1}</span>
         <span class="pos ${r.pos}">${ptxt(r.pos)}</span><span class="lk-name">${esc(r.n)}</span><span class="lk-hl">${esc(r.hl)}</span>${lkStar(r.id)}</div>
@@ -653,6 +660,7 @@ document.addEventListener('click', e => {
   else if (a === 'page') { page = t.dataset.v; }
   else if (a === 'day') { dayF = t.dataset.v; }
   else if (a === 'tt') { const id = t.dataset.tid; openTeams.has(id) ? openTeams.delete(id) : openTeams.add(id); }
+  else if (a === 'lkh') { const id = t.dataset.k; lkTog.has(id) ? lkTog.delete(id) : lkTog.add(id); }
   else if (a === 'pl') { const id = t.dataset.pid; openPl.has(id) ? openPl.delete(id) : openPl.add(id); }
   else if (a === 'star') {
     e.stopPropagation();
