@@ -166,7 +166,14 @@ button{font-family:inherit;color:inherit}
 .pl.nhl .pl-top{margin-bottom:3px}
 .pl.nhl .pl-name{font-size:12px}
 .pl.nhl .pos{padding:1px 4px}
-.gl-r{margin-top:3px;line-height:1.7}.gl{font-weight:700}.gl.cf{color:#3ddc84}.gl.pj{color:#f5c542}
+.fbt{font-size:10px;letter-spacing:.06em;color:var(--text3);margin-bottom:6px}.fbs{opacity:.7;margin-left:6px;letter-spacing:0}
+.sblk{margin-top:8px}.sblk:first-of-type{margin-top:0}
+.sh{display:flex;align-items:baseline;gap:8px;margin-bottom:4px;flex-wrap:wrap}.st{font-weight:800;font-size:13px;color:#fff;min-width:34px}
+.gst{font-size:9px;font-weight:700;letter-spacing:.06em;padding:1px 5px;border-radius:4px;border:1px solid}.gst.cf{color:#3ddc84;border-color:#3ddc84}.gst.pj{color:#f5c542;border-color:#f5c542}
+.sgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px}
+.sc{display:flex;justify-content:space-between;align-items:center;gap:6px;background:rgba(255,255,255,.03);border:1px solid #2e2e33;border-radius:6px;padding:3px 7px;font-size:11px}
+.sl{font-size:9px;letter-spacing:.04em;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sv{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.gl{font-weight:700}.gl.cf{color:#3ddc84}.gl.pj{color:#f5c542}
 .pl.nhl .pl-stats{gap:2px 1px}
 .pl.nhl .c b{font-size:11px}
 .pl.nhl .pl-more{padding-top:2px;font-size:8px}
@@ -464,21 +471,25 @@ function section(off, dfn, D) {
 function goalieLine(g, D) {
   if (sport !== 'NHL' || !g.gl) return '';
   const GN = (D && D.gn) || 32;
+  const cell = (lbl, val, r, n) => `<div class="sc"><span class="sl">${lbl}</span><span class="sv"><b>${val}</b>${rk(r, n)}</span></div>`;
   const s = side => {
     const x = g.gl[side];
-    if (!x) return `<div class="gl-r">${g[side]}: –</div>`;
-    const st = x.sv != null ? ` · SV% <b>${x.sv.toFixed(3).replace(/^0/, '')}</b> ${rk(x.svr, GN)} · SAVES/G <b>${x.spg}</b> ${rk(x.spr, GN)}` : '';
-    return `<div class="gl-r">${g[side]}: <span class="gl ${x.cf ? 'cf' : 'pj'}">${esc(x.n)} · ${x.cf ? 'CONFIRMED' : 'EXPECTED'}</span>${st}</div>`;
+    if (!x) return `<div class="sblk"><div class="sh"><span class="st">${g[side]}</span><span class="gl">–</span></div></div>`;
+    const st = x.sv != null ? `<div class="sgrid">${cell('SV%', x.sv.toFixed(3).replace(/^0/, ''), x.svr, GN)}${cell('SAVES/G', x.spg, x.spr, GN)}</div>` : '';
+    return `<div class="sblk"><div class="sh"><span class="st">${g[side]}</span><span class="gl ${x.cf ? 'cf' : 'pj'}">${esc(x.n)}</span><span class="gst ${x.cf ? 'cf' : 'pj'}">${x.cf ? 'CONFIRMED' : 'EXPECTED'}</span></div>${st}</div>`;
   };
-  return `<div class="fbline">STARTING GOALIE (rank: 1 = best goalie, ${GN} = weakest / target)${s('away')}${s('home')}</div>`;
+  return `<div class="fbline"><div class="fbt">STARTING GOALIE <span class="fbs">rank 1 = best · ${GN} = weakest (target)</span></div>${s('away')}${s('home')}</div>`;
 }
 
 function ppLine(g, D) {
   if (sport !== 'NHL' || !g.sp) return '';
   const TN = (D && D.tn) || 32, f = (v, u) => v == null ? '–' : v + (u || '');
-  const s = side => { const x = g.sp[side], o = g.sp[side === 'away' ? 'home' : 'away'];
-    return `<div class="gl-r">${g[side]} PP: <b>${f(x.pp, '%')}</b> ${rk(x.ppr, TN)} · earns <b>${f(x.ppo)}</b>/g ${rk(x.ppor, TN)} · opp ${g[side === 'away' ? 'home' : 'away']} gives <b>${f(o.give)}</b>/g ${rk(o.giver, TN)} · opp PK <b>${f(o.pk, '%')}</b> ${rk(o.pkr, TN)}</div>`; };
-  return `<div class="fbline">POWER PLAY (green = better for the shooters)${s('away')}${s('home')}</div>`;
+  const cell = (lbl, val, r) => `<div class="sc"><span class="sl">${lbl}</span><span class="sv"><b>${val}</b>${rk(r, TN)}</span></div>`;
+  const s = side => { const x = g.sp[side], o = g.sp[side === 'away' ? 'home' : 'away'], on = g[side === 'away' ? 'home' : 'away'];
+    return `<div class="sblk"><div class="sh"><span class="st">${g[side]}</span><span class="gl">power play</span></div><div class="sgrid">
+      ${cell('PP%', f(x.pp, '%'), x.ppr)}${cell('PP CHANCES/G', f(x.ppo), x.ppor)}
+      ${cell(on + ' GIVES/G', f(o.give), o.giver)}${cell(on + ' PK%', f(o.pk, '%'), o.pkr)}</div></div>`; };
+  return `<div class="fbline"><div class="fbt">POWER PLAY <span class="fbs">green = better for the shooters</span></div>${s('away')}${s('home')}</div>`;
 }
 
 function fbLine(g) {
