@@ -219,7 +219,41 @@ def nba(D):
 
 
 # ------------------------------------------------------------------ NHL
+def opp_side(c):
+    return "home" if c["opp"] == c["g"]["home"] else "away"
+
+
+def gk_val(c):
+    """0..1: how weak tonight's opposing goalie is (1 = weakest save %)."""
+    x = ((c["g"].get("gl") or {}).get(opp_side(c)) or {})
+    r = x.get("svr")
+    return None if r is None else (r - 1) / max((c["g"].get("_gn") or 32) - 1, 1)
+
+
+def gk_why(c):
+    x = ((c["g"].get("gl") or {}).get(opp_side(c)) or {})
+    if x.get("svr") is None:
+        return None
+    return f"Faces {x['n']} ({'confirmed' if x['cf'] else 'expected'}): {x['sv']:.3f} SV%, #{x['svr']} of {c['g'].get('_gn') or 32} (high = weak)"
+
+
+def tm_sp(c, key, own=False):
+    sp = c["g"].get("sp") or {}
+    side = (("home" if c["team"] == c["g"]["home"] else "away") if own else opp_side(c))
+    return (sp.get(side) or {}).get(key)
+
+
+def pp_val(key, own):
+    n = lambda c: (c["g"].get("_tn") or 32)
+
+    def fn(c):
+        r = tm_sp(c, key + "r", own)
+        return None if r is None else (r - 1) / max(n(c) - 1, 1)
+    return fn
+
 def nhl(D):
+    for g in D["games"]:
+        g["_gn"], g["_tn"] = D.get("gn") or 32, D.get("tn") or 32
     pool = pool_of(D, "pg")
     secs = []
     LBL = {"g": "goals", "a": "assists", "pts": "points"}
@@ -229,29 +263,29 @@ def nhl(D):
         "goal", "Goal scorer looks", "Goals and shots per game, last-5 goals, opponent weakness at the position.",
         [c for c in pool if c["p"]["gpg"] >= 0.1],
         [(0.35, lambda c: c["p"]["goals"] / max(c["p"]["g"], 1)), (0.25, lambda c: c["p"]["sog"]),
-         (0.25, mu_val(D, "g")), (0.15, lambda c: c["p"]["l5"]["g"])],
+         (0.25, mu_val(D, "g")), (0.15, lambda c: c["p"]["l5"]["g"]), (0.15, gk_val)],
         lambda c: f"{c['p']['goals']} G · {f1(c['p']['sog'])} SOG/g",
         lambda c: clean([f"{c['p']['goals']} goals in {c['p']['g']} games, {c['p']['sh']}% shooting, {c['p']['ppg']} on the power play",
                          f"Shots {f1(c['p']['sog'])} per game; last 5 goals/game {f1(c['p']['l5']['g'])}",
-                         mu_why(D, c, "g", "goals")])))
+                         mu_why(D, c, "g", "goals"), gk_why(c)])))
 
     secs.append(section(
         "ast", "Assist looks", "Assists per game, last-5 assists, opponent weakness, ice time.",
         [c for c in pool if c["p"]["apg"] >= 0.2],
         [(0.35, lambda c: c["p"]["apg"]), (0.20, lambda c: c["p"]["l5"]["a"]),
-         (0.25, mu_val(D, "a")), (0.20, lambda c: c["p"]["toi_s"])],
+         (0.25, mu_val(D, "a")), (0.20, lambda c: c["p"]["toi_s"]), (0.10, gk_val)],
         lambda c: f"{f1(c['p']['apg'])} A/g · L5 {f1(c['p']['l5']['a'])}",
         lambda c: clean([f"{f1(c['p']['apg'])} assists per game this season, {f1(c['p']['l5']['a'])} over the last 5",
-                         mu_why(D, c, "a", "assists"), f"Ice time {c['p']['toi']} per game"])))
+                         mu_why(D, c, "a", "assists"), f"Ice time {c['p']['toi']} per game", gk_why(c)])))
 
     secs.append(section(
         "pts", "Points over average", "Last-5 points vs season average, opponent weakness, ice-time trend.",
         [c for c in pool if c["p"]["pts"] >= 0.5 and c["p"]["l5n"] >= 3],
         [(0.40, lambda c: (c["p"]["l5"]["pts"] - c["p"]["pts"]) / max(c["p"]["pts"], 0.3)),
-         (0.30, mu_val(D, "pts")), (0.30, lambda c: c["p"]["l5s"] - c["p"]["toi_s"])],
+         (0.30, mu_val(D, "pts")), (0.30, lambda c: c["p"]["l5s"] - c["p"]["toi_s"]), (0.15, gk_val)],
         lambda c: f"L5 {f1(c['p']['l5']['pts'])} vs {f1(c['p']['pts'])} szn",
         lambda c: clean([f"Last 5 avg {f1(c['p']['l5']['pts'])} pts vs season {f1(c['p']['pts'])} ({sgn(c['p']['l5']['pts'] - c['p']['pts'])})",
-                         mu_why(D, c, "pts", "points"), tl(c["p"])])))
+                         mu_why(D, c, "pts", "points"), tl(c["p"]), gk_why(c)])))
 
     secs.append(section(
         "multi", "Multi-goal and hat trick looks", "Count of 2+ goal games and hat tricks, shot volume, opponent weakness.",
@@ -262,6 +296,18 @@ def nhl(D):
         lambda c: clean([f"{c['p']['g2']} games with 2+ goals and {c['p']['ht']} hat tricks in {c['p']['g']} games",
                          f"Shots {f1(c['p']['sog'])} per game, {c['p']['goals']} goals total",
                          mu_why(D, c, "g", "goals")])))
+
+    secs.append(section(
+        "ppl", "Power play looks", "Power-play unit (PP1 over PP2), power-play goals so far, own power-play rate, how often the opponent takes penalties, weak penalty kill, weak goalie.",
+        [c for c in pool if c["p"].get("pp") and c["g"].get("sp")],
+        [(0.25, lambda c: 1.0 if c["p"]["pp"] == 1 else 0.4), (0.20, lambda c: c["p"]["ppg"] / max(c["p"]["g"], 1)),
+         (0.15, pp_val("pp", True)), (0.20, pp_val("give", False)), (0.10, pp_val("pk", False)), (0.10, gk_val)],
+        lambda c: f"PP{c['p']['pp']} · {c['p']['ppg']} PP goals",
+        lambda c: clean([f"On the power play unit {c['p']['pp']} (RotoWire lineup), {c['p']['ppg']} power-play goals in {c['p']['g']} games",
+                         f"{c['team']} power play {tm_sp(c, 'pp', True)}% (#{tm_sp(c, 'ppr', True)} of {c['g']['_tn']}, high = good)",
+                         f"{c['opp']} takes {tm_sp(c, 'give')} penalties/game (#{tm_sp(c, 'giver')}, high = more power plays for {c['team']}); their PK {tm_sp(c, 'pk')}% (#{tm_sp(c, 'pkr')}, high = weak)",
+                         gk_why(c)]),
+        empty="Needs RotoWire power-play units and the NHL special-teams stats; neither is in this build yet."))
 
     tfx = {}
     for g in D["games"]:

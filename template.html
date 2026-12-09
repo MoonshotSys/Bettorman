@@ -166,7 +166,7 @@ button{font-family:inherit;color:inherit}
 .pl.nhl .pl-top{margin-bottom:3px}
 .pl.nhl .pl-name{font-size:12px}
 .pl.nhl .pos{padding:1px 4px}
-.gl{font-weight:700}.gl.cf{color:#3ddc84}.gl.pj{color:#f5c542}
+.gl-r{margin-top:3px;line-height:1.7}.gl{font-weight:700}.gl.cf{color:#3ddc84}.gl.pj{color:#f5c542}
 .pl.nhl .pl-stats{gap:2px 1px}
 .pl.nhl .c b{font-size:11px}
 .pl.nhl .pl-more{padding-top:2px;font-size:8px}
@@ -295,8 +295,8 @@ function saveWatch() { try { localStorage.setItem('bm_watch', JSON.stringify([..
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const f1 = x => (Math.round(x * 10) / 10).toFixed(1);
-function tier(r) { const f = r / RN; return f <= 5 / 32 ? 1 : f <= 11 / 32 ? 2 : f <= 16 / 32 ? 3 : f <= 21 / 32 ? 4 : f <= 27 / 32 ? 5 : 6; }
-function rk(r) { return r == null ? '' : `<span class="rk t${tier(r)}">${r}</span>`; }
+function tier(r, n) { const f = r / (n || RN); return f <= 5 / 32 ? 1 : f <= 11 / 32 ? 2 : f <= 16 / 32 ? 3 : f <= 21 / 32 ? 4 : f <= 27 / 32 ? 5 : 6; }
+function rk(r, n) { return r == null ? '' : `<span class="rk t${tier(r, n)}">${r}</span>`; }
 function cell(val, lbl, rank, hl, sub) {
   return `<div class="c${hl ? ' hl' : ''}"><b>${val}</b><i>${lbl}</i>${rank != null ? rk(rank) : ''}${sub ? `<span class="sub">${sub}</span>` : ''}</div>`;
 }
@@ -461,10 +461,24 @@ function section(off, dfn, D) {
     ${outs.length ? `<div class="out-h">OUT / INJURED · ${outs.length}</div>${outs.map(outLine).join('')}` : ''}</div>`;
 }
 
-function goalieLine(g) {
+function goalieLine(g, D) {
   if (sport !== 'NHL' || !g.gl) return '';
-  const s = side => { const x = g.gl[side]; return x ? `${g[side]}: <span class="gl ${x.cf ? 'cf' : 'pj'}">${esc(x.n)} · ${x.cf ? 'CONFIRMED' : 'EXPECTED'}</span>` : `${g[side]}: –`; };
-  return `<div class="fbline">STARTING GOALIE · ${s('away')} &nbsp;|&nbsp; ${s('home')}</div>`;
+  const GN = (D && D.gn) || 32;
+  const s = side => {
+    const x = g.gl[side];
+    if (!x) return `<div class="gl-r">${g[side]}: –</div>`;
+    const st = x.sv != null ? ` · SV% <b>${x.sv.toFixed(3).replace(/^0/, '')}</b> ${rk(x.svr, GN)} · SAVES/G <b>${x.spg}</b> ${rk(x.spr, GN)}` : '';
+    return `<div class="gl-r">${g[side]}: <span class="gl ${x.cf ? 'cf' : 'pj'}">${esc(x.n)} · ${x.cf ? 'CONFIRMED' : 'EXPECTED'}</span>${st}</div>`;
+  };
+  return `<div class="fbline">STARTING GOALIE (rank: 1 = best goalie, ${GN} = weakest / target)${s('away')}${s('home')}</div>`;
+}
+
+function ppLine(g, D) {
+  if (sport !== 'NHL' || !g.sp) return '';
+  const TN = (D && D.tn) || 32, f = (v, u) => v == null ? '–' : v + (u || '');
+  const s = side => { const x = g.sp[side], o = g.sp[side === 'away' ? 'home' : 'away'];
+    return `<div class="gl-r">${g[side]} PP: <b>${f(x.pp, '%')}</b> ${rk(x.ppr, TN)} · earns <b>${f(x.ppo)}</b>/g ${rk(x.ppor, TN)} · opp ${g[side === 'away' ? 'home' : 'away']} gives <b>${f(o.give)}</b>/g ${rk(o.giver, TN)} · opp PK <b>${f(o.pk, '%')}</b> ${rk(o.pkr, TN)}</div>`; };
+  return `<div class="fbline">POWER PLAY (green = better for the shooters)${s('away')}${s('home')}</div>`;
 }
 
 function fbLine(g) {
@@ -501,7 +515,7 @@ function gameCard(g, D) {
         ${g.div ? '<span class="badge div">DIV</span>' : ''}${wxBadge(g)}${state}
         <span class="badge meet" title="${esc(g.prior.join('; '))}">${prior}</span></div>
     </div>
-    ${goalieLine(g)}${fbLine(g)}
+    ${goalieLine(g, D)}${ppLine(g, D)}${fbLine(g)}
     ${teamDrop(g, g.away, g.home, D)}${teamDrop(g, g.home, g.away, D)}</div>`;
 }
 

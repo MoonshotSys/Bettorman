@@ -206,7 +206,13 @@ def build(today=None):
     except Exception as exc:
         print(f"NHL lineups skipped: {exc}", file=sys.stderr)
         lu = {}
-    return aggregate(slate, finals, boxes, load_injuries(), today, firsts, lu)
+    try:
+        import nhl_special
+        sp = nhl_special.fetch(today)
+    except Exception as exc:
+        print(f"NHL special teams skipped: {exc}", file=sys.stderr)
+        sp = {}
+    return aggregate(slate, finals, boxes, load_injuries(), today, firsts, lu, sp)
 
 
 def season_label(today):
@@ -234,9 +240,10 @@ def vs_rows(p, tg, opp, by_id, team):
     return out[-4:]
 
 
-def aggregate(slate, finals, boxes, inj, today, firsts=None, lu=None):
+def aggregate(slate, finals, boxes, inj, today, firsts=None, lu=None, sp=None):
     firsts = firsts or {}
     lu = lu or {}
+    sp = sp or {}
     finals = sorted(finals, key=lambda g: g["utc"])
     team_games, gp = {}, {}
     box_by_id = {g["id"]: (g, rows) for g, rows in boxes}
@@ -341,8 +348,9 @@ def aggregate(slate, finals, boxes, inj, today, firsts=None, lu=None):
             "away": e["away"], "home": e["home"], "arec": e["arec"], "hrec": e["hrec"],
             "total": e["total"], "aml": e["aml"], "hml": e["hml"], "spread": e["spread"], "div": False,
             "prior": [f"{f['date']}: {f['away']} {f['ascore']}-{f['hscore']} {f['home']}" for f in met],
-            "gl": {side: {"n": lu[e[side]]["g"], "cf": bool(lu[e[side]].get("gc"))}
-                   for side in ("away", "home") if (lu.get(e[side]) or {}).get("g")} or None,
+            "gl": {side: goalie_entry(lu[e[side]], sp) for side in ("away", "home") if (lu.get(e[side]) or {}).get("g")} or None,
+            "sp": {side: (sp.get("teams") or {}).get(e[side]) for side in ("away", "home")}
+                  if (sp.get("teams") or {}).get(e["away"]) and (sp.get("teams") or {}).get(e["home"]) else None,
             "fgx": {side: {"sf": [tsf.get(e[side], 0), tfn.get(e[side], 0)],
                            "cf": [tcf.get(e[side], 0), tfn.get(e[side], 0)]} for side in ("away", "home")}
                    if tfn else None,
@@ -350,9 +358,22 @@ def aggregate(slate, finals, boxes, inj, today, firsts=None, lu=None):
     return {
         "sport": "NHL", "season": season_label(today), "week": today.strftime("%b %-d"),
         "through": finals[-1]["date"] if finals else "", "injuries": bool(inj), "n": len(teams),
+        "gn": sp.get("gn") or 0, "tn": sp.get("tn") or 0,
         "pos_order": POS_ORDER, "metrics": METRICS, "games": out_games,
         "ranks": {t: ranks[t] for t in slate_teams if t in ranks}, "players": out_players, "outs": out_outs,
     }
+
+
+def goalie_entry(ent, sp):
+    out = {"n": ent["g"], "cf": bool(ent.get("gc"))}
+    try:
+        import nhl_special
+        st = (sp.get("goalies") or {}).get(nhl_special.nm(ent["g"]))
+        if st:
+            out.update({"sv": st["sv"], "svr": st["svr"], "spg": st["spg"], "spr": st["spr"]})
+    except Exception:
+        pass
+    return out
 
 
 def player_blob(p, tg, played, status, note, last_gid):
