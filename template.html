@@ -350,7 +350,7 @@ function l5Extra(p) {
   if (sport === 'NHL') return `<div class="l5x2">1ST GOAL OF GAME: <b>${p.fg || 0}</b> · 2+ GOAL GAMES: <b>${p.g2}</b> · HAT TRICKS: <b>${p.ht}</b></div>`;
   return '';
 }
-function l5Panel(p) {
+function l5Panel(p, R) {
   const H = sport === 'NFL' ? L5H.NFL[p.pos] : L5H[sport], cols = `grid-template-columns:${sport === 'NFL' ? '1.9fr' : '2.5fr'} repeat(${H.length},1fr)`;
   const played = p.l5r.filter(r => !r.x);
   const avg = H.map((_, i) => {
@@ -368,7 +368,8 @@ function l5Panel(p) {
     ? `<div class="l5r dnp"><span class="l5w">${dnpLabel(r)}</span><span class="l5x">DNP</span></div>`
     : `<div class="l5r" style="${cols}"><span class="l5w">${label(r)}</span>${r.s.map(v => `<span>${v}</span>`).join('')}</div>`).join('');
   const xtra = sport === 'NHL' ? `<div class="xtra">GOALS <b>${p.goals}</b> (${p.sh}% sh) · PP GOALS <b>${p.ppg}</b> · 2+G GAMES <b>${p.g2}</b> · HAT TRICKS <b>${p.ht}</b> · GP <b>${p.g}</b></div>` : '';
-  return `<div class="l5">${xtra}<div class="l5n">LAST 5 TEAM GAMES · ${played.length} played</div>
+  const nbaX = sport === 'NBA' ? `<div class="xtra">PRA <b>${f1(p.pra)}</b>${R && R.pra != null ? ' ' + rk(R.pra) : ''} · L5 <b>${f1(p.l5.pra)}</b> · STARTS <b>${p.starts}/${p.g}</b></div>` : '';
+  return `<div class="l5">${xtra}${nbaX}<div class="l5n">LAST 5 TEAM GAMES · ${played.length} played</div>
     <div class="l5r h" style="${cols}"><span class="l5w">GAME</span>${H.map(h => `<span>${h}</span>`).join('')}</div>
     ${rows}<div class="l5r avg" style="${cols}"><span class="l5w">L5 AVG</span>${avg.map(v => `<span>${v}</span>`).join('')}</div>${vsPanel(p, H, cols)}${l5Extra(p)}</div>`;
 }
@@ -399,8 +400,7 @@ function cellsFor(p, R) {
   if (sport === 'NBA') {
     const l = p.l5;
     return c2(p.min, l.min, 'MIN') + c2(p.pts, l.pts, 'PTS', R.pts) + c2(p.tpm, l.tpm, '3PM', R.tpm) +
-      c2(p.reb, l.reb, 'REB', R.reb) + c2(p.ast, l.ast, 'AST', R.ast) + c2(p.pra, l.pra, 'PRA', R.pra) +
-      cell(p.starts + '/' + p.g, 'STARTS');
+      c2(p.reb, l.reb, 'REB', R.reb) + c2(p.ast, l.ast, 'AST', R.ast);
   }
   if (sport === 'NHL') {
     const l = p.l5;
@@ -436,7 +436,7 @@ function playerCard(p, dfn, D) {
     ${tags ? `<div class="tags-row" style="margin:-2px 0 6px">${tags}</div>` : ''}
     <div class="pl-stats">${cellsFor(p, R)}</div>
     <div class="pl-more">${open ? '▲ HIDE LAST 5' : '▼ LAST 5 GAMES'}</div></div>
-    ${open ? l5Panel(p) : ''}</div>`;
+    ${open ? l5Panel(p, R) : ''}</div>`;
 }
 
 function outLine(p) {
