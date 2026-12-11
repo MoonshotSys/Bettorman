@@ -73,7 +73,7 @@ jobs:
         run: |
           git config user.name "bettorman-bot"
           git config user.email "actions@users.noreply.github.com"
-          if [ "$(date +%H)" -ge 22 ]; then
+          if [ "$(date +%H)" -ge 12 ]; then
             mkdir -p history
             cp "site/history/$(date +%F).html" history/
             git add history
