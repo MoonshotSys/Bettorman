@@ -160,6 +160,8 @@ button{font-family:inherit;color:inherit}
 .c b{font-family:var(--mono);font-size:12px;font-weight:700}
 .c i{font-style:normal;font-size:7px;color:var(--text3);text-transform:uppercase;letter-spacing:.04em;font-family:var(--mono)}
 .c .rk{font-size:9px;min-width:18px;padding:0 3px}
+.c .rk.none{background:none;border-color:transparent;color:var(--text3);opacity:.4}
+.c .l5c.none{color:var(--text3);opacity:.4}
 .c.hl b{color:var(--amber)}
 .l5c{font-family:var(--mono);font-size:9px;font-weight:700;margin-top:1px}
 .l5c.up{color:var(--green)}.l5c.dn{color:var(--amber)}.l5c.eq{color:var(--text3)}
@@ -312,8 +314,9 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', 
 const f1 = x => (Math.round(x * 10) / 10).toFixed(1);
 function tier(r, n) { const f = r / (n || RN); return f <= 5 / 32 ? 1 : f <= 11 / 32 ? 2 : f <= 16 / 32 ? 3 : f <= 21 / 32 ? 4 : f <= 27 / 32 ? 5 : 6; }
 function rk(r, n) { return r == null ? '' : `<span class="rk t${tier(r, n)}">${r}</span>`; }
+const rkSlot = r => r != null ? rk(r) : '<span class="rk none">–</span>';
 function cell(val, lbl, rank, hl, sub) {
-  return `<div class="c${hl ? ' hl' : ''}"><b>${val}</b><i>${lbl}</i>${rank != null ? rk(rank) : ''}${sub ? `<span class="sub">${sub}</span>` : ''}</div>`;
+  return `<div class="c${hl ? ' hl' : ''}"><b>${val}</b><i>${lbl}</i>${rkSlot(rank)}<span class="l5c none">–</span></div>`;
 }
 function fmtTime(t) {
   if (!t) return 'TBD';
@@ -389,7 +392,7 @@ const fmtToi = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart
 function c2(sz, l5, lbl, rank, fmt, tol) {
   fmt = fmt || f1; tol = tol == null ? 0.05 : tol;
   const d = l5 - sz, cls = Math.abs(d) < tol ? 'eq' : d > 0 ? 'up' : 'dn';
-  return `<div class="c"><b>${fmt(sz)}</b><i>${lbl}</i>${rank != null ? rk(rank) : ''}<span class="l5c ${cls}">L5 ${fmt(l5)}</span></div>`;
+  return `<div class="c"><b>${fmt(sz)}</b><i>${lbl}</i>${rkSlot(rank)}<span class="l5c ${cls}">L5 ${fmt(l5)}</span></div>`;
 }
 
 function cellsFor(p, R) {
