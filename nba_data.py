@@ -356,6 +356,17 @@ def aggregate(slate, finals, boxes, today, firsts=None, confirmed=None):
             b.pop("l5r", None)
         out_outs[t] = outs
 
+    # slot matchups: starter vs the opposing starter at the same lineup slot (PG/SG/SF/PF/C).
+    # SIZE G < F < C; a smaller defender is a possible advantage, a bigger one a tougher matchup.
+    SIZE = {"G": 0, "F": 1, "C": 2}
+    for e in slate:
+        for a, b in ((e["home"], e["away"]), (e["away"], e["home"])):
+            opp = {x["slot"]: x for x in out_players.get(b, []) if x.get("ps") and x.get("slot")}
+            for p in out_players.get(a, []):
+                o = opp.get(p.get("slot")) if p.get("ps") else None
+                if o and o.get("pos") in SIZE and p.get("pos") in SIZE and o["pos"] != p["pos"]:
+                    p["mm"] = {"o": o["n"], "t": o["pos"], "s": p["slot"], "d": 1 if SIZE[o["pos"]] < SIZE[p["pos"]] else -1}
+
     games = []
     for e in slate:
         met = [f for f in finals if {f["home"], f["away"]} == {e["home"], e["away"]}]
