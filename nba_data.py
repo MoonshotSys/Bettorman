@@ -359,13 +359,18 @@ def aggregate(slate, finals, boxes, today, firsts=None, confirmed=None):
     # slot matchups: starter vs the opposing starter at the same lineup slot (PG/SG/SF/PF/C).
     # SIZE G < F < C; a smaller defender is a possible advantage, a bigger one a tougher matchup.
     SIZE = {"G": 0, "F": 1, "C": 2}
+    SLOT_GRP = {"PG": "G", "SG": "G", "SF": "F", "PF": "F", "C": "C"}
+    for plist in out_players.values():           # defence ranks use the slot's group (PG/SG=G, SF/PF=F, C=C)
+        for p in plist:
+            if p.get("ps") and p.get("slot") in SLOT_GRP:
+                p["rg"] = SLOT_GRP[p["slot"]]
     for e in slate:
         for a, b in ((e["home"], e["away"]), (e["away"], e["home"])):
             opp = {x["slot"]: x for x in out_players.get(b, []) if x.get("ps") and x.get("slot")}
             for p in out_players.get(a, []):
                 o = opp.get(p.get("slot")) if p.get("ps") else None
                 if o and o.get("pos") in SIZE and p.get("pos") in SIZE and o["pos"] != p["pos"]:
-                    p["mm"] = {"o": o["n"], "t": o["pos"], "s": p["slot"], "d": 1 if SIZE[o["pos"]] < SIZE[p["pos"]] else -1}
+                    p["mm"] = {"o": o["n"], "t": o["pos"], "s": p["slot"]}
 
     games = []
     for e in slate:

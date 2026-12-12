@@ -180,7 +180,7 @@ button{font-family:inherit;color:inherit}
 .pl.nhl .pl-stats{gap:2px 1px}
 .pl.nhl .c b{font-size:11px}
 .pl.nhl .pl-more{padding-top:2px;font-size:8px}
-.mm{font-family:var(--mono);font-size:9px;line-height:1.6;color:var(--text3);margin:0 0 6px;padding:4px 7px;border-radius:6px;border:1px solid var(--border2)}.mm b{display:block;letter-spacing:.04em}.mm.adv{border-color:var(--green-dim);background:var(--green-bg)}.mm.adv b{color:var(--green)}.mm.tuf{border-color:var(--amber-dim,#7a5c00);background:rgba(245,197,66,.06)}.mm.tuf b{color:var(--amber)}.mmr .rk{font-size:9px;padding:0 3px;min-width:16px}
+.mm{font-family:var(--mono);font-size:9px;color:var(--text3);margin-left:6px;white-space:nowrap}
 .xtra{font-family:var(--mono);font-size:9px;color:var(--text3);margin:2px 0 6px;line-height:1.7}
 .xtra b{color:var(--text)}
 
@@ -425,23 +425,21 @@ function cellsFor(p, R) {
     cell(p.ftd, '1st TD', null, p.ftd >= 2) + cell(p.rzs + '%', 'RZ%');
 }
 
-function mmLine(p, dfn, D) {
+function mmLine(p) {
   const m = p.mm; if (sport !== 'NBA' || !m) return '';
-  const R = ranksFor(D, dfn, m.t), z = x => x == null ? '' : x;
-  const rr = ['pts', 'tpm', 'reb', 'ast', 'pra'].map((k, i) => `${['PTS', '3PM', 'REB', 'AST', 'PRA'][i]} ${rk(R[k])}`).join(' ');
-  return `<div class="mm ${m.d > 0 ? 'adv' : 'tuf'}"><b>${m.d > 0 ? 'MISMATCH · POSSIBLE ADVANTAGE' : 'MISMATCH · BIGGER DEFENDER'}</b> ${dfn} guards the ${m.s} with ${esc(m.o)} (${m.t}). <span class="mmr">Ranks vs ${dfn} ${m.t}s: ${rr}</span></div>`;
+  return `<span class="mm">vs ${esc(m.o)} (${m.t})</span>`;
 }
 
 function playerCard(p, dfn, D) {
   const grp = sport === 'NHL' ? p.pg : p.pos;
-  const R = ranksFor(D, dfn, grp);
+  const R = ranksFor(D, dfn, sport === 'NBA' && p.rg ? p.rg : grp);
   const k = key(p), star = watch.has(k), open = openPl.has(k);
   const tags = sport === 'NFL' ? tagsNFL(p) : tagsGeneric(p);
   return `<div class="pl${p.back ? ' back' : ''}${sport === 'NHL' ? ' nhl' : ''}">
     <div class="pl-hit" data-act="pl" data-pid="${esc(k)}">
-    <div class="pl-top"><span class="pos ${sport === 'NHL' ? p.pg : p.pos}">${ptxt(p.pos)}</span>${p.pp ? `<span class="pos slot pj" title="power play unit ${p.pp} (RotoWire)">PP${p.pp}</span>` : ''}${/^(PG|SG|SF|PF|C)$/.test(p.slot || '') ? `<span class="pos slot${p.cf ? '' : ' pj'}" title="${p.cf ? 'confirmed' : 'projected'} lineup slot">${p.slot}</span>` : ''}<span class="pl-name${p.back ? ' back' : ''}">${esc(p.n)}</span>
+    <div class="pl-top"><span class="pos ${sport === 'NHL' ? p.pg : p.pos}">${ptxt(p.pos)}</span>${p.pp ? `<span class="pos slot pj" title="power play unit ${p.pp} (RotoWire)">PP${p.pp}</span>` : ''}${/^(PG|SG|SF|PF|C)$/.test(p.slot || '') ? `<span class="pos slot${p.cf ? '' : ' pj'}" title="${p.cf ? 'confirmed' : 'projected'} lineup slot">${p.slot}</span>` : ''}<span class="pl-name${p.back ? ' back' : ''}">${esc(p.n)}</span>${mmLine(p)}
     <button class="star${star ? ' on' : ''}" data-act="star" data-pid="${esc(k)}" aria-label="star player">${star ? '★' : '☆'}</button></div>
-    ${tags ? `<div class="tags-row" style="margin:-2px 0 6px">${tags}</div>` : ''}${mmLine(p, dfn, D)}
+    ${tags ? `<div class="tags-row" style="margin:-2px 0 6px">${tags}</div>` : ''}
     <div class="pl-stats">${cellsFor(p, R)}</div>
     <div class="pl-more">${open ? '▲ HIDE LAST 5' : '▼ LAST 5 GAMES'}</div></div>
     ${open ? l5Panel(p, R) : ''}</div>`;
