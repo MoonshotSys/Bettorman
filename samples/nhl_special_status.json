@@ -1,0 +1,9 @@
+{
+ "day": "2026-12-17",
+ "goalies": 0,
+ "teams": 0,
+ "errors": [
+  "goalies: HTTP Error 400: Bad Request for https://api.nhle.com/stats/rest/en/goalie/summary?isAggregate=false&isGame=false&limit=-1&cayenneExp=seasonId=20262027%20and%20gameTypeId=2",
+  "teams: HTTP Error 400: Bad Request for https://api.nhle.com/stats/rest/en/team/penaltykill?isAggregate=false&isGame=false&limit=-1&cayenneExp=seasonId=20262027%20and%20gameTypeId=2"
+ ]
+}
