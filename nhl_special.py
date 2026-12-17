@@ -13,6 +13,10 @@ import common as C
 STATS = "https://api.nhle.com/stats/rest/en"
 NHL = "https://api-web.nhle.com/v1"
 MIN_STARTS = 5
+HDR = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
+       "Accept": "application/json, text/plain, */*", "Accept-Language": "en-US,en;q=0.9",
+       "Origin": "https://www.nhl.com", "Referer": "https://www.nhl.com/"}
+ERR = []
 
 
 def nm(s):
@@ -28,7 +32,7 @@ def season_id(today):
 def _get(path, sid, name):
     url = (f"{STATS}/{path}?isAggregate=false&isGame=false&limit=-1"
            f"&cayenneExp=seasonId={sid}%20and%20gameTypeId=2")
-    data = C.get_json(url)
+    data = C.get_json(url, retries=4, timeout=40, headers=HDR)
     try:                                   # one raw copy so field names can be checked later
         C.cache_write(data, "samples", f"nhl_stats_{name}.json")
     except Exception:
@@ -63,6 +67,12 @@ LAST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "samples", "nhl_
 def fetch(today):
     """Fresh numbers when the NHL stats feed answers; otherwise the last good copy (saved in samples/)."""
     out = _fetch(today)
+    try:                                  # always leave a note of what happened, so a failure can be read from the repo
+        os.makedirs(os.path.dirname(LAST), exist_ok=True)
+        with open(os.path.join(os.path.dirname(LAST), "nhl_special_status.json"), "w") as f:
+            json.dump({"day": today.strftime("%Y-%m-%d"), "goalies": len(out["goalies"]), "teams": len(out["teams"]), "errors": ERR}, f, indent=1)
+    except Exception:
+        pass
     if out["goalies"] and out["teams"]:
         try:
             os.makedirs(os.path.dirname(LAST), exist_ok=True)
@@ -98,10 +108,10 @@ def _fetch(today):
     sid = season_id(today)
     out = {"goalies": {}, "teams": {}, "gn": 0, "tn": 0}
     try:
-        stand = C.get_json(f"{NHL}/standings/now")
+        stand = C.get_json(f"{NHL}/standings/now", retries=4, headers=HDR)
         by_name = {nm(r["teamName"]["default"]): r["teamAbbrev"]["default"] for r in stand["standings"]}
     except Exception as exc:
-        print(f"warning: NHL special teams skipped ({exc})", file=sys.stderr)
+        ERR.append(f"standings: {exc}"); print(f"warning: NHL special teams skipped ({exc})", file=sys.stderr)
         return out
     try:
         rows = _get("goalie/summary", sid, "goalie")
@@ -119,7 +129,7 @@ def _fetch(today):
             v.update({"svr": svr[k], "spr": spr[k], "n": n, "sv": round(v["sv"], 3), "spg": round(v["spg"], 1)})
         out["goalies"], out["gn"] = g, n
     except Exception as exc:
-        print(f"warning: NHL goalie stats skipped ({exc})", file=sys.stderr)
+        ERR.append(f"goalies: {exc}"); print(f"warning: NHL goalie stats skipped ({exc})", file=sys.stderr)
     try:
         pk = {by_name.get(nm(r.get("teamFullName", ""))): r for r in _get("team/penaltykill", sid, "pk")}
         pp = {by_name.get(nm(r.get("teamFullName", ""))): r for r in _get("team/powerplay", sid, "pp")}
@@ -150,5 +160,5 @@ def _fetch(today):
             v["pp"] = None if v["pp"] is None else round(100 * v["pp"], 1)
         out["teams"], out["tn"] = t, len(t)
     except Exception as exc:
-        print(f"warning: NHL special-teams stats skipped ({exc})", file=sys.stderr)
+        ERR.append(f"teams: {exc}"); print(f"warning: NHL special-teams stats skipped ({exc})", file=sys.stderr)
     return out
