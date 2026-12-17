@@ -106,3 +106,20 @@ def now_et_iso():
 def today_et():
     """Today's date in US Eastern, regardless of the machine's own time zone (cloud runners are UTC)."""
     return to_et(datetime.utcnow()).date()
+
+
+def rest_days(finals, slate, et_parts):
+    """team -> full days of rest before today's game (0 = played yesterday). None when unknown."""
+    from datetime import date
+    out = {}
+    if not slate:
+        return out
+    for e in slate:
+        d = et_parts(e["utc"])[0]
+        for t in (e["home"], e["away"]):
+            prior = max((f["date"] for f in finals if t in (f["home"], f["away"]) and f["date"] < d), default=None)
+            if prior:
+                y1, m1, d1 = map(int, prior.split("-"))
+                y2, m2, d2 = map(int, d.split("-"))
+                out[t] = (date(y2, m2, d2) - date(y1, m1, d1)).days - 1
+    return out

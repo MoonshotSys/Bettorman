@@ -2,6 +2,8 @@
 
 Rank rule everywhere: the LAST rank (n) is the best target, rank 1 the toughest (same colour scale as the defence ranks).
 """
+import json
+import os
 import sys
 import unicodedata
 import re
@@ -55,7 +57,44 @@ def pct(v):
     return None if v is None else (v / 100 if v > 1.5 else v)
 
 
+LAST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "samples", "nhl_special_last.json")
+
+
 def fetch(today):
+    """Fresh numbers when the NHL stats feed answers; otherwise the last good copy (saved in samples/)."""
+    out = _fetch(today)
+    if out["goalies"] and out["teams"]:
+        try:
+            os.makedirs(os.path.dirname(LAST), exist_ok=True)
+            with open(LAST, "w") as f:
+                json.dump({"season": season_id(today), "day": today.strftime("%Y-%m-%d"), "out": out}, f, separators=(",", ":"))
+        except Exception:
+            pass
+        return out
+    try:
+        with open(LAST) as f:
+            old = json.load(f)
+        if old.get("season") == season_id(today):
+            o = old["out"]
+            for k in ("goalies", "teams"):
+                if not out[k]:
+                    out[k] = o[k]
+            out["gn"], out["tn"] = o["gn"], o["tn"]
+            out["stale"] = old.get("day")
+            print(f"warning: NHL stats feed failed; using the copy from {old.get('day')}", file=sys.stderr)
+    except Exception:
+        pass
+    return out
+
+
+def pp_score(own, opp, tn):
+    """0-100: how good tonight's power play looks for `own` (higher = better), from four ranks."""
+    parts = [own.get("ppr"), own.get("ppor"), opp.get("giver"), opp.get("pkr")]
+    parts = [(r - 1) / max(tn - 1, 1) for r in parts if r is not None]
+    return round(100 * sum(parts) / len(parts)) if parts else None
+
+
+def _fetch(today):
     sid = season_id(today)
     out = {"goalies": {}, "teams": {}, "gn": 0, "tn": 0}
     try:

@@ -372,6 +372,7 @@ def aggregate(slate, finals, boxes, today, firsts=None, confirmed=None):
                 if o and o.get("pos") in SIZE and p.get("pos") in SIZE and o["pos"] != p["pos"]:
                     p["mm"] = {"o": o["n"], "t": o["pos"], "s": p["slot"]}
 
+    rest = C.rest_days(finals, slate, et_parts)
     games = []
     for e in slate:
         met = [f for f in finals if {f["home"], f["away"]} == {e["home"], e["away"]}]
@@ -380,6 +381,7 @@ def aggregate(slate, finals, boxes, today, firsts=None, confirmed=None):
             "id": e["id"], "day": d, "time": tm, "state": e["state"],
             "away": e["away"], "home": e["home"], "arec": e["arec"], "hrec": e["hrec"],
             "total": e["total"], "aml": e["aml"], "hml": e["hml"], "spread": e["spread"], "div": False,
+            "rest": {side: rest.get(e[side]) for side in ("away", "home")},
             "prior": [f"{f['date']}: {f['away']} {f['ascore']}-{f['hscore']} {f['home']}" for f in met],
             "fbx": {side: {"sf": [tsf.get(e[side], 0), tn.get(e[side], 0)],
                            "tip": [ttip.get(e[side], 0), tn.get(e[side], 0)]} for side in ("away", "home")}

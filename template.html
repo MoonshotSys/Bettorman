@@ -171,6 +171,7 @@ button{font-family:inherit;color:inherit}
 .pl.nhl .pos{padding:1px 4px}
 .fbt{font-size:10px;letter-spacing:.06em;color:var(--text3);margin-bottom:6px}.fbs{opacity:.7;margin-left:6px;letter-spacing:0}
 .sblk{margin-top:8px}.sblk:first-of-type{margin-top:0}
+.ppb{background:none;border:none;width:100%;cursor:pointer;color:inherit;font:inherit;text-align:left}.ppb .earr{margin-left:auto}
 .sh{display:flex;align-items:baseline;gap:8px;margin-bottom:4px;flex-wrap:wrap}.st{font-weight:800;font-size:13px;color:#fff;min-width:34px}
 .gst{font-size:9px;font-weight:700;letter-spacing:.06em;padding:1px 5px;border-radius:4px;border:1px solid}.gst.cf{color:#3ddc84;border-color:#3ddc84}.gst.pj{color:#f5c542;border-color:#f5c542}
 .sgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px}
@@ -284,13 +285,14 @@ const L5H = {NFL: {QB: ['ATT', 'YDS', 'pTD', 'RUSH', 'rTD'], RB: ['CAR', 'YDS', 
   NBA: ['MIN', 'PTS', '3PM', 'REB', 'AST', 'PRA'], NHL: ['TOI', 'SOG', 'G', 'A', 'PTS']};
 let sport = 'NFL', page = 'Games', dayF = 'ALL', RN = 32;
 const openGames = new Set(), openPl = new Set(), openTeams = new Set(), lkTog = new Set();
-const lkIsOpen = s => (s.k === 'step') === lkTog.has(sport + ':' + s.k);
+const lkIsOpen = s => (s.k === 'step' || s.k === 'green') === lkTog.has(sport + ':' + s.k);
 const lkHead = (s, n) => `<button class="lk-h" data-act="lkh" data-k="${esc(sport + ':' + s.k)}"><div class="lk-ht"><span class="lk-t">${esc(s.title)}${n != null ? ` <span class="lk-c">${n}</span>` : ''}</span><span class="earr">${lkIsOpen(s) ? '▲' : '▼'}</span></div><div class="lk-s">${esc(s.sub)}</div></button>`;
 const SL = {};      // sport -> [lo, hi] slot indexes chosen with the time slider
 let watch = new Set();
 try {
   watch = new Set(JSON.parse(localStorage.getItem('bm_watch') || '[]').map(k => String(k).includes(':') ? k : 'NFL:' + k));
 } catch (e) {}
+function b2bBadge(g){ const r = g.rest || {}; return ['away', 'home'].filter(s => r[s] === 0).map(s => `<span class="badge wx bad" title="played yesterday">${g[s]} B2B</span>`).join(''); }
 function wxBadge(g){const x=g.wx; if(!x)return ''; if(x.roof==='D')return '<span class="badge wx">DOME</span>';
   const cf=x.cf?` · ROOF ${x.cf.toUpperCase()}`:''; if(x.t==null)return x.roof==='R'?`<span class="badge wx">RETRACTABLE${cf}</span>`:'';
   const closed=x.cf&&x.cf.indexOf('closed')>=0; const bad=!closed&&(x.w>=15||x.pop>=50||x.t<=32);
@@ -498,15 +500,18 @@ function goalieLine(g, D) {
   return `<div class="fbline"><div class="fbt">STARTING GOALIE <span class="fbs">rank 1 = best · ${GN} = weakest (target)</span></div>${s('away')}${s('home')}</div>`;
 }
 
+const openPp = new Set();
 function ppLine(g, D) {
   if (sport !== 'NHL' || !g.sp) return '';
   const TN = (D && D.tn) || 32, f = (v, u) => v == null ? '–' : v + (u || '');
+  const chip = sc => sc == null ? '' : `<span class="rk t${tier(Math.max(1, Math.round(1 + sc / 100 * (TN - 1))), TN)}">${sc}</span>`;
   const cell = (lbl, val, r) => `<div class="sc"><span class="sl">${lbl}</span><span class="sv"><b>${val}</b>${rk(r, TN)}</span></div>`;
   const s = side => { const x = g.sp[side], o = g.sp[side === 'away' ? 'home' : 'away'], on = g[side === 'away' ? 'home' : 'away'];
-    return `<div class="sblk"><div class="sh"><span class="st">${g[side]}</span><span class="gl">power play</span></div><div class="sgrid">
+    const k = g.id + side, open = openPp.has(k);
+    return `<div class="sblk"><button class="sh ppb" data-act="pp" data-k="${k}"><span class="st">${g[side]}</span><span class="gl">PP SCORE</span>${chip(x.score)}<span class="earr">${open ? '▲' : '▼'}</span></button>${open ? `<div class="sgrid">
       ${cell('PP%', f(x.pp, '%'), x.ppr)}${cell('PP CHANCES/G', f(x.ppo), x.ppor)}
-      ${cell(on + ' GIVES/G', f(o.give), o.giver)}${cell(on + ' PK%', f(o.pk, '%'), o.pkr)}</div></div>`; };
-  return `<div class="fbline"><div class="fbt">POWER PLAY <span class="fbs">green = better for the shooters</span></div>${s('away')}${s('home')}</div>`;
+      ${cell(on + ' GIVES/G', f(o.give), o.giver)}${cell(on + ' PK%', f(o.pk, '%'), o.pkr)}</div>` : ''}</div>`; };
+  return `<div class="fbline"><div class="fbt">POWER PLAY <span class="fbs">score 0-100 · green = better for the shooters · tap for the numbers</span></div>${s('away')}${s('home')}</div>`;
 }
 
 function fbLine(g) {
@@ -540,7 +545,7 @@ function gameCard(g, D) {
         <div><div class="tabbr r">${g.home}</div><div class="trec r">${g.hrec}</div></div>
       </div>
       <div class="gmeta"><span class="badge">O/U ${g.total || 'n/a'}</span>
-        ${g.div ? '<span class="badge div">DIV</span>' : ''}${wxBadge(g)}${state}
+        ${g.div ? '<span class="badge div">DIV</span>' : ''}${b2bBadge(g)}${wxBadge(g)}${state}
         <span class="badge meet" title="${esc(g.prior.join('; '))}">${prior}</span></div>
     </div>
     ${goalieLine(g, D)}${ppLine(g, D)}${fbLine(g)}
@@ -669,6 +674,7 @@ document.addEventListener('click', e => {
   else if (a === 'page') { page = t.dataset.v; }
   else if (a === 'day') { dayF = t.dataset.v; }
   else if (a === 'tt') { const id = t.dataset.tid; openTeams.has(id) ? openTeams.delete(id) : openTeams.add(id); }
+  else if (a === 'pp') { const id = t.dataset.k; openPp.has(id) ? openPp.delete(id) : openPp.add(id); }
   else if (a === 'lkh') { const id = t.dataset.k; lkTog.has(id) ? lkTog.delete(id) : lkTog.add(id); }
   else if (a === 'pl') { const id = t.dataset.pid; openPl.has(id) ? openPl.delete(id) : openPl.add(id); }
   else if (a === 'star') {

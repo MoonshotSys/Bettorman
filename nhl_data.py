@@ -339,6 +339,7 @@ def aggregate(slate, finals, boxes, inj, today, firsts=None, lu=None, sp=None):
             pass
         out_outs[t] = outs
 
+    rest = C.rest_days(finals, slate, et_parts)
     out_games = []
     for e in slate:
         met = [f for f in finals if {f["home"], f["away"]} == {e["home"], e["away"]}]
@@ -349,8 +350,8 @@ def aggregate(slate, finals, boxes, inj, today, firsts=None, lu=None, sp=None):
             "total": e["total"], "aml": e["aml"], "hml": e["hml"], "spread": e["spread"], "div": False,
             "prior": [f"{f['date']}: {f['away']} {f['ascore']}-{f['hscore']} {f['home']}" for f in met],
             "gl": {side: goalie_entry(lu[e[side]], sp) for side in ("away", "home") if (lu.get(e[side]) or {}).get("g")} or None,
-            "sp": {side: (sp.get("teams") or {}).get(e[side]) for side in ("away", "home")}
-                  if (sp.get("teams") or {}).get(e["away"]) and (sp.get("teams") or {}).get(e["home"]) else None,
+            "sp": pp_sides(e, sp),
+            "rest": {side: rest.get(e[side]) for side in ("away", "home")},
             "fgx": {side: {"sf": [tsf.get(e[side], 0), tfn.get(e[side], 0)],
                            "cf": [tcf.get(e[side], 0), tfn.get(e[side], 0)]} for side in ("away", "home")}
                    if tfn else None,
@@ -362,6 +363,18 @@ def aggregate(slate, finals, boxes, inj, today, firsts=None, lu=None, sp=None):
         "pos_order": POS_ORDER, "metrics": METRICS, "games": out_games,
         "ranks": {t: ranks[t] for t in slate_teams if t in ranks}, "players": out_players, "outs": out_outs,
     }
+
+
+def pp_sides(e, sp):
+    t = sp.get("teams") or {}
+    a, h = t.get(e["away"]), t.get(e["home"])
+    if not (a and h):
+        return None
+    import nhl_special
+    tn = sp.get("tn") or 32
+    a, h = dict(a), dict(h)
+    a["score"], h["score"] = nhl_special.pp_score(a, h, tn), nhl_special.pp_score(h, a, tn)
+    return {"away": a, "home": h}
 
 
 def goalie_entry(ent, sp):
